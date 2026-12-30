@@ -23,8 +23,15 @@ only approved executables may run (for example under Santa on macOS). It needs
 goose plugin install https://github.com/dcode/frugal
 ```
 
-The next session has the tools, named `frugal_tools__search` and so on. The first start takes a
-little longer, while uv installs the dependencies.
+Then start the installed copy once by hand, so that uv installs its dependencies. Goose drops a
+server that takes more than a few seconds to answer, which a first start on a slow network can.
+
+```bash
+uv run --project ~/.agents/plugins/frugal frugal-mcp doctor
+```
+
+The next session has the tools, named `frugal_tools__search` and so on. Update with
+`goose plugin update frugal`.
 
 **Desktop** loads the same plugin, except in sessions where you pick extensions by hand: those
 get only what you picked. To have it in that list too, add it as an extension (Extensions, Add
@@ -42,20 +49,30 @@ Do not enable both for the same session, or the agent pays for two sets of tools
 need neither tools nor structured output.
 
 ```bash
-mkdir -p ~/.config/frugal-mcp && cp config.example.toml ~/.config/frugal-mcp/config.toml
+mkdir -p ~/.config/frugal-mcp
+cp ~/.agents/plugins/frugal/config.example.toml ~/.config/frugal-mcp/config.toml
 ```
 
 Edit `base_url` and the model names, then provide the API key in one of two ways:
 
-- `uv run frugal-mcp set-key` saves it in the system keychain. Use this with Goose Desktop on
-  macOS, which does not see variables from your shell.
-- Set `FRUGAL_MCP_API_KEY`. Use this on servers without a keychain.
+- In the system keychain, with the command below. Use this with Goose Desktop on macOS, which
+  does not see variables from your shell.
+- In `FRUGAL_MCP_API_KEY`. Use this on servers without a keychain.
+
+```bash
+uv run --project ~/.agents/plugins/frugal frugal-mcp set-key
+```
 
 Then check that each model answers:
 
 ```bash
-uv run frugal-mcp doctor --ping
+uv run --project ~/.agents/plugins/frugal frugal-mcp doctor --ping
 ```
+
+**On macOS, use the installed copy for this, as above, not a clone.** The keychain trusts the
+Python executable that saved the key, and a clone may run on another one. When a different Python
+reads the key, macOS asks for permission: choose Always Allow. `doctor` shows which Python it
+runs on.
 
 **What is sent:** only what the agent passes to `ask`, and only to `base_url`. Files that exist to
 hold secrets (`.env`, private keys, Terraform state) are refused, and values that look like

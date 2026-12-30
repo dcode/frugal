@@ -1,6 +1,8 @@
 """Tests for the chat API client."""
 
+import asyncio
 import json
+import threading
 
 import httpx
 import pytest
@@ -31,7 +33,7 @@ async def test_streams_an_answer(client: OpenAiClient, chat_api: FakeChatApi) ->
 
 
 async def test_servers_without_keys(settings: AssistSettings, chat_api: FakeChatApi) -> None:
-    await OpenAiClient(settings, None, chat_api.transport).complete(PROMPT)
+    await OpenAiClient(settings, lambda: None, chat_api.transport).complete(PROMPT)
     assert "authorization" not in chat_api.headers[0]
 
 
@@ -63,7 +65,7 @@ async def test_pictures_go_to_a_model_that_sees(
 
 async def test_no_model_sees(settings: AssistSettings, chat_api: FakeChatApi) -> None:
     blind = settings.model_copy(update={"models": settings.models[1:]})
-    client = OpenAiClient(blind, None, chat_api.transport)
+    client = OpenAiClient(blind, lambda: None, chat_api.transport)
     with pytest.raises(AssistError, match="accepts images"):
         await client.complete(Prompt("s", "q", (Image("image/png", ""),)))
 
@@ -105,7 +107,61 @@ async def test_a_server_without_a_key_shows_errors_as_they_are(
 ) -> None:
     chat_api.reply = lambda _: httpx.Response(404, text="no such model")
     with pytest.raises(AssistError, match="no such model"):
-        await OpenAiClient(settings, None, chat_api.transport).complete(PROMPT)
+        await OpenAiClient(settings, lambda: None, chat_api.transport).complete(PROMPT)
+
+
+async def test_the_key_is_looked_up_once_and_not_before_it_is_needed(
+    settings: AssistSettings, chat_api: FakeChatApi
+) -> None:
+    lookups: list[int] = []
+
+    def find_key() -> str:
+        lookups.append(threading.get_ident())
+        return "k"
+
+    client = OpenAiClient(settings, find_key, chat_api.transport)
+    assert lookups == []
+    await asyncio.gather(client.complete(PROMPT), client.complete(PROMPT))
+    assert len(lookups) == 1
+    assert lookups != [threading.get_ident()], "a keychain prompt would stop the whole server"
+
+
+async def test_a_keychain_that_waits_for_the_user(
+    settings: AssistSettings, chat_api: FakeChatApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    allowed = threading.Event()
+    prompts: list[str] = []
+
+    def find_key() -> str:
+        prompts.append("may Python read this?")
+        allowed.wait(10)
+        return "k"
+
+    client = OpenAiClient(settings, find_key, chat_api.transport)
+    monkeypatch.setattr("frugal_mcp.assist.client.KEY_WAIT", 0.01)
+    with pytest.raises(AssistError, match="ask the user to allow Python"):
+        await client.complete(PROMPT)
+    assert chat_api.requests == []
+    monkeypatch.setattr("frugal_mcp.assist.client.KEY_WAIT", 10)
+    allowed.set()
+    await client.complete(PROMPT)
+    assert chat_api.headers[0]["authorization"] == "Bearer k"
+    assert len(prompts) == 1
+
+
+async def test_a_key_that_is_fixed_while_the_server_runs(
+    settings: AssistSettings, chat_api: FakeChatApi
+) -> None:
+    keys = iter([None, "old", "new"])
+    client = OpenAiClient(settings, lambda: next(keys), chat_api.transport)
+    chat_api.reply = lambda _: httpx.Response(401)
+    with pytest.raises(AssistError, match="none was found or the system keychain refused"):
+        await client.complete(PROMPT)
+    with pytest.raises(AssistError, match="rejected the API key"):
+        await client.complete(PROMPT)
+    chat_api.reply = lambda _: sse("ok")
+    assert await client.complete(PROMPT) == "ok"
+    assert chat_api.headers[-1]["authorization"] == "Bearer new"
 
 
 async def test_a_rejected_key_ends_it_at_once(client: OpenAiClient, chat_api: FakeChatApi) -> None:

@@ -6,6 +6,8 @@ import json
 import sys
 import time
 from collections.abc import Sequence
+from functools import partial
+from pathlib import Path
 from typing import Annotated
 
 import httpx
@@ -46,7 +48,9 @@ async def serve_stdio(config: Config, transport: httpx.AsyncBaseTransport | None
     if config.assist is None:
         await build_server(ledger).run_stdio_async()
         return
-    client = OpenAiClient(config.assist, find_api_key(config.assist), transport)
+    # The keychain is left alone until `ask` needs the key. It can stop to ask the user for
+    # permission, and hosts drop a server that does not answer within seconds.
+    client = OpenAiClient(config.assist, partial(find_api_key, config.assist), transport)
     try:
         await build_server(ledger, Reader(client, config.assist)).run_stdio_async()
     finally:
@@ -91,6 +95,7 @@ async def run_doctor(*, ping: bool, transport: httpx.AsyncBaseTransport | None =
     path = config_path()
     config = load_config(path)
     print(f"frugal-mcp {__version__}, Python {sys.version.split()[0]}")
+    print(f"python:  {_python()}")
     print(f"config:  {path}{'' if path.exists() else ' (not there; using defaults)'}")
     print(f"usage:   {ledger_path()}")
     settings = config.assist
@@ -99,7 +104,7 @@ async def run_doctor(*, ping: bool, transport: httpx.AsyncBaseTransport | None =
         print(f"cost:    about {await definition_tokens(None)} tokens of tool definitions")
         return
     key = find_api_key(settings)
-    client = OpenAiClient(settings, key, transport)
+    client = OpenAiClient(settings, lambda: key, transport)
     try:
         print(f"assist:  {settings.base_url}, API key {'found' if key else 'not found'}")
         for model in settings.models:
@@ -117,6 +122,11 @@ async def run_doctor(*, ping: bool, transport: httpx.AsyncBaseTransport | None =
         print(f"cost:    about {cost} tokens of tool definitions")
     finally:
         await client.aclose()
+
+
+def _python() -> Path:
+    """Find the executable behind any links. macOS grants access to the keychain to that one."""
+    return Path(sys.executable).resolve()
 
 
 async def definition_tokens(reader: Reader | None) -> int:

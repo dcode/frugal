@@ -9,10 +9,10 @@ Last updated: 2026-12-30.
 
 - **Version:** 0.1.0, on GitHub as `dcode/frugal`, not yet tagged.
 - **State:** all five tools work, from unit tests up to the real Goose CLI with a fake model.
-  A real assist API has answered `doctor --ping` with two models.
+  A real assist API has answered `doctor --ping` and an `ask` from Goose on macOS.
 - **Tests:** passing, 100% branch coverage. All hooks clean.
-- **Next action:** the checks under "Confirm against the real thing", starting with `ask`,
-  because the real models have only answered a ping so far.
+- **Next action:** see whether the real model cites lines, now that it is asked to right next to
+  the question. Then the other checks under "Confirm against the real thing".
 
 ## Done
 
@@ -34,6 +34,11 @@ environment. Tick each one when it is checked.
 
 - [x] The real assist API with `uv run frugal-mcp doctor --ping`, on macOS: key found, both models
       answered, in 10 s and 3 s (2026-12-30, one try each).
+- [x] `ask` with a real model from Goose on macOS (2026-12-30). The answer was right but cited no
+      lines, and a keychain prompt at startup had kept the server from loading. Both are
+      addressed; the fixes have only been tested with stand-ins.
+- [ ] The same `ask` again: does the model cite lines now? If not, try one retry that asks for
+      them, or a stricter format.
 - [ ] `ask` with the real models: a long file, an image and a `json_shape`. Note whether the
       citations hold up.
 - [ ] `ask` with a very long text and a model with a window of about 1M tokens. One request can
@@ -44,7 +49,9 @@ environment. Tick each one when it is checked.
       should not matter.
 - [ ] Goose Desktop: that the plugin's tools show up in a new session. Its server part
       (`goose acp`) was tested, the app itself was not.
-- [ ] `frugal-mcp set-key` on macOS, and that Goose Desktop finds the key.
+- [x] `frugal-mcp set-key` on macOS, and that Goose finds the key once its Python is allowed.
+- [ ] macOS: start Goose with a Python that is not allowed yet. All five tools should load, and the
+      permission prompt should appear only at the first `ask`.
 - [ ] Goose on Windows: install the plugin and run one `search`. The server is tested there in
       CI, Goose is not. Its default shell is `cmd`, so also try a `digest`.
 - [ ] After two weeks of use: `uv run frugal-mcp stats`. Remove a tool that does not save.

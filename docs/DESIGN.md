@@ -143,10 +143,18 @@ refactoring; leave it off otherwise.
   at once.
 - **Lines are numbered** in the prompt, so that answers can cite `file:line`. Citations of files
   or lines that do not exist are reported to the agent; the tool description also tells it to
-  check. A citation that exists can still be wrong.
+  check. A citation that exists can still be wrong. The first real model cited nothing, so the
+  prompt now asks for citations again right after the question, and an answer without any is
+  marked.
 - **Long text is read in parts**, side by side, and the notes are combined in a last request. The
   size of a part comes from the smallest configured context window.
 - **Time limit of 270 s**, just under the 300 s after which Goose gives up.
+- **The API key is looked up on the first `ask`**, in a thread, not when the server starts. The
+  macOS keychain can stop to ask the user for permission. Goose gives a server a few seconds to
+  answer its first message, then sends another; a late answer to the first one makes it drop the
+  extension (`conflict initialized response id: expected 1, got 0`), and with it the four tools
+  that need no key. If the user does not respond within 60 s, `ask` says what to do. A rejected
+  key is forgotten, so a corrected one works without a restart.
 - **Credentials:** files known to hold secrets are refused and recognizable credentials are
   redacted. Line numbers stay the same.
 

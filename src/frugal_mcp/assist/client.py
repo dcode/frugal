@@ -3,7 +3,7 @@
 import asyncio
 import json
 import re
-from collections.abc import AsyncIterable, Sequence
+from collections.abc import AsyncIterable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -17,6 +17,9 @@ log = structlog.get_logger()
 
 # Free models queue requests, so the first words can take a while.
 TIMEOUT = httpx.Timeout(120, connect=15)
+
+# How long to wait for the API key. A system keychain may be asking the user for permission.
+KEY_WAIT = 60.0
 
 # Pause before going through the models a second time.
 RETRY_PAUSE = 3.0
@@ -77,25 +80,23 @@ class OpenAiClient:
     def __init__(
         self,
         settings: AssistSettings,
-        api_key: str | None,
+        find_key: Callable[[], str | None],
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        """Create the client. Nothing is sent until the first prompt.
+        """Create the client. Nothing is looked up or sent until the first prompt.
 
         Args:
             settings: The API and its models.
-            api_key: Key for the API, if it needs one.
+            find_key: Looks up the key for the API, if it needs one. It may block, and is called
+                in a thread.
             transport: Replacement HTTP transport, used by tests.
         """
         self._models = settings.models
-        self._api_key = api_key
+        self._find_key = find_key
+        self._key_lookup: asyncio.Task[str | None] | None = None
         self._url = f"{str(settings.base_url).rstrip('/')}/chat/completions"
         self._slots = asyncio.Semaphore(settings.concurrency)
-        self._http = httpx.AsyncClient(
-            headers={"Authorization": f"Bearer {api_key}"} if api_key else {},
-            timeout=TIMEOUT,
-            transport=transport,
-        )
+        self._http = httpx.AsyncClient(timeout=TIMEOUT, transport=transport)
 
     async def aclose(self) -> None:
         """Close the connections."""
@@ -144,6 +145,8 @@ class OpenAiClient:
         Raises:
             AssistError: The model could not answer.
         """
+        key = await self._key()
+        headers = {"Authorization": f"Bearer {key}"} if key else {}
         body = {
             "model": model.name,
             "messages": [
@@ -154,9 +157,9 @@ class OpenAiClient:
             **model.extra_body,
         }
         try:
-            async with self._http.stream("POST", self._url, json=body) as response:
+            async with self._http.stream("POST", self._url, json=body, headers=headers) as response:
                 if response.is_error:
-                    raise self._rejection(response, await response.aread())
+                    raise self._rejection(response, await response.aread(), key)
                 if "json" in response.headers.get("content-type", ""):
                     answer = _text_of([json.loads(await response.aread())])
                 else:
@@ -170,16 +173,40 @@ class OpenAiClient:
             raise AssistError("the reply was empty", retryable=True)
         return answer
 
-    def _rejection(self, response: httpx.Response, body: bytes) -> AssistError:
+    async def _key(self) -> str | None:
+        """Look up the API key once, however many prompts are waiting for it."""
+        if self._key_lookup is None:
+            self._key_lookup = asyncio.create_task(asyncio.to_thread(self._find_key))
+        try:
+            async with asyncio.timeout(KEY_WAIT):
+                # Shielded, so that the next prompt can go on waiting for the same lookup instead
+                # of making the keychain ask the user again.
+                return await asyncio.shield(self._key_lookup)
+        except TimeoutError as exc:
+            raise AssistError(
+                f"The system keychain did not hand over the API key within {KEY_WAIT:.0f} seconds. "
+                "It is probably showing a prompt: ask the user to allow Python to read the key, "
+                "then try again.",
+                retryable=False,
+            ) from exc
+
+    def _rejection(self, response: httpx.Response, body: bytes, key: str | None) -> AssistError:
         if response.status_code in (401, 403):
+            # The user may replace the key, or allow access to it, while the server runs.
+            self._key_lookup = None
+            problem = (
+                "rejected the API key"
+                if key
+                else "wants an API key, and none was found or the system keychain refused access"
+            )
             return AssistError(
-                f"The assist API rejected the API key (HTTP {response.status_code}). "
+                f"The assist API {problem} (HTTP {response.status_code}). "
                 "The user can check it with: frugal-mcp doctor --ping",
                 retryable=False,
             )
         detail = body.decode(errors="replace")[:300]
         # Some APIs quote the key they were sent.
-        detail = detail.replace(self._api_key, "[key]") if self._api_key else detail
+        detail = detail.replace(key, "[key]") if key else detail
         return AssistError(f"HTTP {response.status_code} {detail}", retryable=True)
 
 

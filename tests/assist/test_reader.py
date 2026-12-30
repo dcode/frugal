@@ -35,7 +35,8 @@ async def test_answers_from_numbered_documents(
     assert report.text == "A builder [app/urls.py:1-2], [app/urls.py:2]."
     assert chat_api.prompts() == [
         "=== app/urls.py ===\n1: def build(name: str) -> str:\n2:     return f'/{name}'\n\n"
-        "---\nWhat is it?\nUse at most 50 words."
+        "---\nWhat is it?\nUse at most 50 words.\n"
+        "After each claim, cite the lines it comes from: [app/urls.py:FIRST-LAST]."
     ]
     assert report.assist_tokens > report.baseline > 0
 
@@ -48,10 +49,18 @@ async def test_made_up_citations_are_reported(
     assert text.endswith("[do not trust: cited lines that do not exist: app/urls.py:99, b.py:1]")
 
 
+async def test_an_answer_without_citations_is_marked(
+    reader: Reader, workspace: Workspace, chat_api: FakeChatApi
+) -> None:
+    chat_api.reply = lambda _: sse("It builds URLs, says [the docs].")
+    text = (await ask(reader, workspace, "app/urls.py")).text
+    assert text.endswith("[the assist model cited no lines; check this against the source]")
+
+
 async def test_long_answers_are_cut(
     reader: Reader, workspace: Workspace, chat_api: FakeChatApi
 ) -> None:
-    chat_api.reply = lambda _: sse("\n".join(["a line of the answer"] * 100))
+    chat_api.reply = lambda _: sse("\n".join(["a line of the answer [README.md:1]"] * 100))
     text = (await ask(reader, workspace, "README.md")).text
     assert text.endswith("more lines cut; raise max_words]")
 
@@ -62,12 +71,12 @@ async def test_large_input_is_read_in_parts(
     def reply(body: dict) -> httpx.Response:
         prompt = body["messages"][1]["content"]
         if "This is part" not in prompt:
-            return sse("the end")
+            return sse("the end [text:1]")
         return sse("NOTHING RELEVANT" if "part 2 of" in prompt else "fact [text:1]")
 
     chat_api.reply = reply
     report = await ask(reader, workspace, text="some words in a line\n" * 1500)
-    assert report.text == "the end"
+    assert report.text == "the end [text:1]"
     *parts, last = chat_api.prompts()
     assert len(parts) == 3
     assert last.startswith(

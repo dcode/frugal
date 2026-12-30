@@ -77,6 +77,16 @@ def test_serve_with_assist_models(served: list[list[str]]) -> None:
     assert served == [["search", "symbol", "outline", "digest", "ask"]]
 
 
+@pytest.mark.usefixtures("config")
+def test_starting_does_not_touch_the_keychain(
+    served: list[list[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # It may show a prompt, and hosts drop a server that is slow to answer.
+    monkeypatch.setattr("keyring.get_password", lambda *_: pytest.fail("keychain was read"))
+    assert not run_cli("serve")
+    assert "ask" in served[0]
+
+
 def test_a_broken_configuration_only_costs_the_ask_tool(
     config: Path, served: list[list[str]], capsys: pytest.CaptureFixture[str]
 ) -> None:

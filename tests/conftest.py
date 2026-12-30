@@ -182,4 +182,4 @@ def settings() -> AssistSettings:
 @pytest.fixture
 def client(chat_api: FakeChatApi, settings: AssistSettings) -> OpenAiClient:
     """A client for the fake chat API."""
-    return OpenAiClient(settings, "the-key", chat_api.transport)
+    return OpenAiClient(settings, lambda: "the-key", chat_api.transport)

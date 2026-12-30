@@ -99,7 +99,7 @@ class Reader:
                 f"No answer within {self._timeout:.0f} seconds; ask about less text.",
                 retryable=True,
             ) from exc
-        notes = [*sources.notes, *_check_citations(answer, sources)]
+        notes = [*sources.notes, *_check_citations(answer, sources, wanted=not question.shape)]
         return Report(
             "\n".join([answer, *(f"[{note}]" for note in notes)]),
             baseline=sources.tokens,
@@ -111,7 +111,12 @@ class Reader:
         if images:
             names = "Images, in order: " + ", ".join(sources.images)
             parts = [*parts[:-1], "\n\n".join([*parts[-1:], names])]
-        task = f"{question.text}\nUse at most {question.max_words} words."
+        # Said again next to the question, because models forget what came before a long document.
+        cite = "".join(
+            f"\nAfter each claim, cite the lines it comes from: [{name}:FIRST-LAST]."
+            for name in list(sources.texts)[:1]
+        )
+        task = f"{question.text}\nUse at most {question.max_words} words.{cite}"
         if question.shape:
             task = (
                 f"{question.text}\nReply with only a ```json code block of this shape, without "
@@ -180,9 +185,10 @@ def _compact_json(answer: str) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
-def _check_citations(answer: str, sources: Sources) -> list[str]:
-    """Report citations of lines that do not exist, a sure sign of a made-up claim."""
+def _check_citations(answer: str, sources: Sources, *, wanted: bool) -> list[str]:
+    """Report citations of lines that do not exist, a sure sign of a made-up claim, or none."""
     wrong = []
+    found = False
     for citation in (part for group in _BRACKETS.findall(answer) for part in group.split(",")):
         match = _CITATION.fullmatch(citation.strip())
         if not match or match["name"] in sources.images:
@@ -193,6 +199,10 @@ def _check_citations(answer: str, sources: Sources) -> list[str]:
         if name in sources.texts or "/" in name or "." in name:
             if not 1 <= line <= len(sources.texts.get(name, ())):
                 wrong.append(f"{clip(name, 80)}:{line}")
-    if not wrong:
-        return []
-    return [f"do not trust: cited lines that do not exist: {', '.join(dict.fromkeys(wrong))}"]
+            else:
+                found = True
+    if wrong:
+        return [f"do not trust: cited lines that do not exist: {', '.join(dict.fromkeys(wrong))}"]
+    if wanted and sources.texts and not found:
+        return ["the assist model cited no lines; check this against the source"]
+    return []
