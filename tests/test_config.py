@@ -46,7 +46,7 @@ def test_the_example_is_valid() -> None:
 )
 def test_mistakes_are_explained(tmp_path: Path, content: str, message: str) -> None:
     path = tmp_path / "config.toml"
-    path.write_text(content)
+    path.write_text(content, encoding="utf-8", newline="\n")
     with pytest.raises(ConfigError) as caught:
         load_config(path)
     assert str(caught.value).startswith(f"{path}: ")
@@ -55,7 +55,7 @@ def test_mistakes_are_explained(tmp_path: Path, content: str, message: str) -> N
 
 def test_a_key_in_the_wrong_place_is_not_repeated(tmp_path: Path) -> None:
     path = tmp_path / "config.toml"
-    path.write_text("api_key = 'sk-very-secret'\n")
+    path.write_text("api_key = 'sk-very-secret'\n", encoding="utf-8", newline="\n")
     with pytest.raises(ConfigError) as caught:
         load_config(path)
     assert "sk-very-secret" not in str(caught.value)

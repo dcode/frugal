@@ -36,7 +36,7 @@ async def test_reads_pictures(workspace: Workspace) -> None:
 async def test_directories_leave_out_what_cannot_be_sent(workspace: Workspace) -> None:
     many = workspace.root / "many"
     many.mkdir()
-    (many / "ok.txt").write_text('password = "hunter22"\n')
+    (many / "ok.txt").write_text('password = "hunter22"\n', encoding="utf-8", newline="\n")
     for number in range(6):
         (many / f"{number}.bin").write_bytes(b"\0")
     sources = await collect(workspace, ["many"], "")
@@ -57,7 +57,7 @@ async def test_few_left_out_files_are_all_named(workspace: Workspace) -> None:
 async def test_a_named_file_that_cannot_be_sent_is_an_error(
     workspace: Workspace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    (workspace.root / ".env").write_text("A=1\n")
+    (workspace.root / ".env").write_text("A=1\n", encoding="utf-8", newline="\n")
     (workspace.root / "x.bin").write_bytes(b"\0")
     with pytest.raises(InputError, match="says that it holds secrets"):
         await collect(workspace, [".env"], "")

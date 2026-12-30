@@ -121,7 +121,7 @@ def register_tools(server: MCPServer, ledger: Ledger, reader: Reader | None) -> 
     async def digest(context: Context, path: str, max_tokens: MaxTokens = 1500) -> Report:
         """Condense a log file to its errors, summary and one line of each kind.
 
-        Run noisy commands as `cmd > /tmp/x.log 2>&1`, then digest the file.
+        Send noisy commands to a temporary file (`cmd > file 2>&1`), then digest it.
         """
         return await digest_file(_workspace(context), path, max_tokens)
 

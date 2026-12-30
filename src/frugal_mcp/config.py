@@ -100,7 +100,7 @@ def load_config(path: Path) -> Config:
         ConfigError: The file cannot be read or its content is not valid.
     """
     try:
-        return Config.model_validate(tomllib.loads(path.read_text()))
+        return Config.model_validate(tomllib.loads(path.read_text(encoding="utf-8")))
     except FileNotFoundError:
         return Config()
     except (OSError, ValueError) as exc:

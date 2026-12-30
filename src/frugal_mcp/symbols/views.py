@@ -8,6 +8,7 @@ from typing import Literal
 
 from frugal_mcp.budget import CHARS_PER_TOKEN, HOST_OUTPUT_TOKENS, clip, estimate_tokens, fit_lines
 from frugal_mcp.errors import InputError
+from frugal_mcp.files import read_lines
 from frugal_mcp.report import Report
 from frugal_mcp.symbols.index import SymbolIndex, find, suggest
 from frugal_mcp.symbols.languages import LANGUAGES, language_of
@@ -119,7 +120,7 @@ def _bodies(definitions: list[Symbol], workspace: Workspace, max_tokens: int) ->
     parts: list[str] = []
     left = max_tokens
     files = {symbol.path for symbol in definitions}
-    sources = {path: path.read_text(errors="replace").splitlines() for path in files}
+    sources = {path: read_lines(path) for path in files}
     for position, symbol in enumerate(definitions):
         if left <= 0:
             parts.append(f"[{len(definitions) - position} more definitions; use a qualified name]")
@@ -160,7 +161,7 @@ async def outline(index: SymbolIndex, workspace: Workspace, path: str, max_token
         raise InputError(
             f"No outline for {target.suffix or 'this kind of file'}; supported: {_SUPPORTED}."
         )
-    text = target.read_text(errors="replace")
+    lines = read_lines(target)
     symbols = [s for s in await index.of_file(target) if s.kind != "role"]
     # Leave out the most deeply nested symbols until the rest fits.
     deepest = max((s.depth for s in symbols), default=0)
@@ -170,10 +171,11 @@ async def outline(index: SymbolIndex, workspace: Workspace, path: str, max_token
         rows = [_outline_row(s) for s in symbols if s.depth <= deepest]
     rows, _ = fit_lines(rows, max_tokens)
     hidden = len(symbols) - len(rows)
-    heading = f"{workspace.shorten(target)}, {len(text.splitlines())} lines"
+    heading = f"{workspace.shorten(target)}, {len(lines)} lines"
     notes = [f"[{hidden} more, nested deeper or further down]"] if hidden else []
     return Report(
-        "\n".join([heading, *rows, *notes]), baseline=min(estimate_tokens(text), HOST_OUTPUT_TOKENS)
+        "\n".join([heading, *rows, *notes]),
+        baseline=min(estimate_tokens("\n".join(lines)), HOST_OUTPUT_TOKENS),
     )
 
 
@@ -193,7 +195,7 @@ def _directory_outline(symbols: list[Symbol], directory: Path, max_tokens: int) 
         size += min(round(path.stat().st_size / CHARS_PER_TOKEN), HOST_OUTPUT_TOKENS)
         top = [symbol for symbol in group if symbol.depth == 0 and symbol.kind != "role"]
         names = clip(", ".join(dict.fromkeys(symbol.qualname for symbol in top)), SIGNATURE_WIDTH)
-        rows.append(f"{path.relative_to(directory)}: {names}")
+        rows.append(f"{path.relative_to(directory).as_posix()}: {names}")
     kinds = Counter(symbol.kind for symbol in symbols)
     if not rows:
         return Report(f"Nothing to outline; supported: {_SUPPORTED}.", baseline=0)

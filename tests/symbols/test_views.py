@@ -31,7 +31,7 @@ async def test_python_uses_leave_out_comments_strings_and_the_definition(
 
 
 async def test_files_that_only_mention_a_name_are_not_listed(workspace: Workspace) -> None:
-    (workspace.root / "app" / "notes.py").write_text("# build it\n")
+    (workspace.root / "app" / "notes.py").write_text("# build it\n", encoding="utf-8", newline="\n")
     assert "notes.py" not in (await look(workspace, "build")).text
 
 
@@ -93,7 +93,7 @@ def crowded(tmp_path: Path) -> Workspace:
     """The same names in many files."""
     for number in range(30):
         text = "def f():\n    a = 1\n    b = 2\n\n\ndef user_of_f():\n" + "    f()\n" * 10
-        (tmp_path / f"m{number:02}.py").write_text(text)
+        (tmp_path / f"m{number:02}.py").write_text(text, encoding="utf-8", newline="\n")
     return Workspace(tmp_path)
 
 
@@ -167,7 +167,7 @@ async def test_outline_of_a_directory(workspace: Workspace) -> None:
 
 async def test_outline_says_what_it_supports(workspace: Workspace) -> None:
     (workspace.root / "empty").mkdir()
-    (workspace.root / "Makefile").write_text("all:\n")
+    (workspace.root / "Makefile").write_text("all:\n", encoding="utf-8", newline="\n")
     text = (await outline(SymbolIndex(), workspace, "empty", 100)).text
     assert text.startswith("Nothing to outline; supported: .py")
     with pytest.raises(InputError, match="No outline for this kind of file; supported"):

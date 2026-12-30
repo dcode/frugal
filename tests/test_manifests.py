@@ -17,13 +17,13 @@ SCHEMAS = Path(__file__).parent / "schemas"
 
 
 def read(name: str) -> dict[str, Any]:
-    return json.loads((ROOT / name).read_text())
+    return json.loads((ROOT / name).read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize("name", ["plugin", "mcp"])
 def test_agent_plugins_format(name: str) -> None:
     manifest = read(f"{name}.json")
-    schema = json.loads((SCHEMAS / f"{name}.schema.json").read_text())
+    schema = json.loads((SCHEMAS / f"{name}.schema.json").read_text(encoding="utf-8"))
     jsonschema.validate(manifest, schema)
     assert manifest["$schema"] == schema["$id"]
 

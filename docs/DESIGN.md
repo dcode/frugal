@@ -12,7 +12,7 @@ failure. At the same time there are models that cost nothing to use, but that ca
 or return structured output, so an agent cannot run on them.
 
 The focus is on Ansible, Terraform and Python in Goose, on the command line and in Goose Desktop.
-It has to work on macOS and Linux, including machines where only approved executables may run.
+It has to work on macOS, Linux and Windows, including machines where only approved executables may run.
 
 ## Solution
 
@@ -46,6 +46,7 @@ what Goose really reads.
 | `search.py`, `digest.py` | One tool each: find, choose what fits, render |
 | `symbols/` | An extractor per language, `languages.py` to register them, index, references, views |
 | `assist/` | Chat client, document collection, redaction, and the `ask` logic |
+| `files.py` | Reading text the same way on every system |
 | `workspace.py` | Which project the agent is in, and paths relative to it |
 | `budget.py`, `report.py`, `ledger.py` | Token estimates, what a tool returns, what was saved |
 | `config.py`, `cli.py` | Settings, the API key, and the commands |
@@ -171,6 +172,13 @@ own approval of commands still applies.
 - **The working directory** comes from the `agent-working-dir` metadata that Goose adds to each
   call, then `FRUGAL_MCP_WORKSPACE`, then the server's own directory.
 
+### Windows
+
+Nothing here depends on a Unix shell, but three things needed care. Python 3.14 reads text in the
+system's encoding, which is not UTF-8 on Windows, so all reading goes through `files.py`. Windows
+PowerShell writes redirected output as UTF-16, so that counts as text. Paths are shown with
+forward slashes, because backslashes are doubled in JSON.
+
 ### Token estimates
 
 3.6 characters per token, measured with the `o200k_base` tokenizer: YAML 3.7, Markdown 3.6,
@@ -184,7 +192,7 @@ Goose's shell cuts it there anyway.
 - Async for all I/O, Google-style docstrings, strict annotations throughout.
 - ruff (lint and format, including the `S` security and `PT` pytest rules), ty (warnings are
   errors), rumdl (Markdown), taplo (TOML), all through pre-commit.
-- GitHub Actions: pre-commit job, tests on Linux and macOS, and a build job that installs the
+- GitHub Actions: pre-commit job, tests on Linux, macOS and Windows, and a build job that installs the
   wheel into a clean environment. A `v*` tag publishes a GitHub release.
 
 ## Testing Decisions

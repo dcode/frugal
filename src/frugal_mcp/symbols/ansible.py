@@ -14,6 +14,7 @@ from pathlib import Path
 import yaml
 
 from frugal_mcp.budget import one_line
+from frugal_mcp.files import decode, to_lines
 from frugal_mcp.symbols.model import Symbol
 
 _TASK_DIRS = ("tasks", "handlers")
@@ -88,9 +89,9 @@ def extract(path: Path, source: bytes) -> list[Symbol]:
         The definitions; none if the file is not valid YAML or is encrypted with Ansible Vault.
     """
     # A final newline puts the end of the last node where the other ends are.
-    text = source.decode(errors="replace") + "\n"
+    text = decode(source) + "\n"
     directory = next((part for part in reversed(path.parts[:-1]) if part in _ROLE_DIRS), None)
-    file = _File(path, text.splitlines(), _role(path, directory))
+    file = _File(path, to_lines(text), _role(path, directory))
     try:
         documents = list(yaml.compose_all(text, Loader=yaml.CSafeLoader))
     except yaml.YAMLError, RecursionError:

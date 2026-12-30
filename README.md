@@ -62,6 +62,17 @@ hold secrets (`.env`, private keys, Terraform state) are refused, and values tha
 credentials are redacted first. That is a safety net, not a guarantee: do not point `ask` at a
 service that may not see your code.
 
+## Windows
+
+The server works on Windows x64: the tests run there in CI, including one that starts the server
+as an agent host does. Goose itself has not been tried with it on Windows. Things to know:
+
+- Settings are in the same place, `%USERPROFILE%\.config\frugal-mcp\config.toml`, and
+  `frugal-mcp set-key` uses the Windows Credential Manager.
+
+- On Windows for ARM, use an x64 Python: `ripgrep-rs` has no ARM wheel, so uv would try to
+  compile it.
+
 ## Is it worth it?
 
 ```bash
@@ -116,7 +127,7 @@ GitHub Actions runs on every pull request and on every push to `main`:
 | Job | What it does |
 |---|---|
 | Lint, format and type-check | All pre-commit hooks: ruff, rumdl, taplo and ty |
-| Test | The test suite with the coverage threshold, on Linux and macOS |
+| Test | The test suite with the coverage threshold, on Linux, macOS and Windows |
 | Build | Builds the sdist and wheel, installs the wheel into a clean environment, and uploads both as an artifact |
 
 Dependabot opens weekly pull requests for GitHub Actions and Python dependency updates.

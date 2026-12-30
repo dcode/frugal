@@ -14,6 +14,7 @@ from pathlib import Path
 import ripgrep_rs
 
 from frugal_mcp.errors import InputError
+from frugal_mcp.files import read_lines, to_lines
 
 # A search that matches more than this is a mistake; stop reading rather than fill memory.
 MAX_HITS = 20_000
@@ -156,11 +157,11 @@ def _with_context(path: Path, matches: list[ripgrep_rs.SearchMatch], context: in
         # Offsets count bytes; the column must count characters.
         before = match.line_text.encode()[: match.submatches[0].start]
         column = len(before.decode(errors="ignore"))
-        for index, text in enumerate(match.line_text.splitlines() or [""]):
+        for index, text in enumerate(to_lines(match.line_text) or [""]):
             line = match.line_number + index
             hits.setdefault(line, Hit(path, line, text, 0 if index else column))
     if context:
-        lines = path.read_text(errors="replace").splitlines()
+        lines = read_lines(path)
         for number in list(hits):
             for line in range(max(1, number - context), min(len(lines), number + context) + 1):
                 hits.setdefault(line, Hit(path, line, lines[line - 1], is_match=False))

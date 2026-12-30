@@ -99,13 +99,19 @@ def test_only_the_last_state_of_a_progress_bar_is_shown() -> None:
 
 
 async def test_digest_reads_a_file(workspace: Workspace) -> None:
-    (workspace.root / "x.log").write_text("ok\n")
+    (workspace.root / "x.log").write_text("ok\n", encoding="utf-8", newline="\n")
     report = await digest(workspace, "x.log", 100)
     assert report.text == "x.log: 1 lines, 0 with errors, 0 with warnings\n1: ok"
 
 
+async def test_progress_bars_and_powershell_output_in_a_file(tmp_path: Path) -> None:
+    (tmp_path / "x.log").write_bytes("10%\r100% done\r\nerror: é\r\n".encode("utf-16"))
+    report = await digest(Workspace(tmp_path), "x.log", 100)
+    assert report.text.splitlines()[1:] == ["1: 100% done", "2: error: é"]
+
+
 async def test_digest_does_not_claim_more_than_the_host_would_show(tmp_path: Path) -> None:
-    (tmp_path / "big.log").write_text("line\n" * 100_000)
+    (tmp_path / "big.log").write_text("line\n" * 100_000, encoding="utf-8", newline="\n")
     assert (await digest(Workspace(tmp_path), "big.log", 100)).baseline == 13_889
 
 

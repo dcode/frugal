@@ -23,6 +23,7 @@ Last updated: 2026-12-30.
 - [x] `ask`: free models with failover, citations, JSON, images, redaction
 - [x] `doctor`, `stats` and `set-key` commands
 - [x] Manifests for Agent Plugins 1.1.0, Goose and Claude Code
+- [x] CI on GitHub: tests on Linux, macOS and Windows
 - [x] Benchmark of symbol lookups (`scripts/bench.py`), results in DESIGN.md
 
 ## Confirm against the real thing
@@ -38,7 +39,8 @@ environment. Tick each one when it is checked.
 - [ ] Goose Desktop: that the plugin's tools show up in a new session. Its server part
       (`goose acp`) was tested, the app itself was not.
 - [ ] `frugal-mcp set-key` on macOS, and that Goose Desktop finds the key.
-- [ ] CI on GitHub: that the first run passes, on macOS as well.
+- [ ] Goose on Windows: install the plugin and run one `search`. The server is tested there in
+      CI, Goose is not. Its default shell is `cmd`, so also try a `digest`.
 - [ ] After two weeks of use: `uv run frugal-mcp stats`. Remove a tool that does not save.
 
 ## Next up
@@ -63,6 +65,7 @@ ready to start, and record any design decision in DESIGN.md.
 - **`terraform plan` digests:** group resources by action, using the JSON plan.
 - **PDFs in `ask`:** extract the text first.
 - **Progress messages** while `ask` reads many parts, if Goose Desktop shows them.
+- **Windows on ARM:** needs an ARM wheel of `ripgrep-rs`; ask its maintainer.
 - **Drop `.goose-plugin/`** when Goose reads `mcp.json` itself.
 - **Pair with Serena** for Python, Go and TypeScript refactoring; a Goose recipe could enable it
   only then.

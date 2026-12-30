@@ -30,7 +30,7 @@ def config() -> Path:
     """A configuration file in the place where it is looked for."""
     path = config_path()
     path.parent.mkdir(parents=True)
-    path.write_text(CONFIG)
+    path.write_text(CONFIG, encoding="utf-8", newline="\n")
     return path
 
 
@@ -80,7 +80,7 @@ def test_serve_with_assist_models(served: list[list[str]]) -> None:
 def test_a_broken_configuration_only_costs_the_ask_tool(
     config: Path, served: list[list[str]], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    config.write_text("oops")
+    config.write_text("oops", encoding="utf-8", newline="\n")
     assert not run_cli("serve")
     assert served == [["search", "symbol", "outline", "digest"]]
     captured = capsys.readouterr()

@@ -84,7 +84,7 @@ class Ledger:
 
     def _append(self, line: str) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.path.open("a") as file:
+        with self.path.open("a", encoding="utf-8") as file:
             file.write(line + "\n")
 
     def totals(self, since: float = 0) -> dict[str, Totals]:
@@ -99,7 +99,7 @@ class Ledger:
         result: dict[str, Totals] = {}
         if not self.path.exists():
             return result
-        for line in self.path.read_text().splitlines():
+        for line in self.path.read_text(encoding="utf-8").splitlines():
             entry = json.loads(line)
             if entry["at"] >= since:
                 totals = result.setdefault(entry["tool"], Totals())

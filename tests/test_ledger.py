@@ -30,7 +30,7 @@ async def test_adds_up_calls_per_tool(tmp_path: Path) -> None:
 async def test_records_sizes_but_no_content(tmp_path: Path) -> None:
     ledger = Ledger(tmp_path / "usage.jsonl")
     await ledger.record("search", Report("private", baseline=1))
-    assert json.loads(ledger.path.read_text()).keys() == {
+    assert json.loads(ledger.path.read_text(encoding="utf-8")).keys() == {
         "at",
         "tool",
         "returned",
@@ -42,6 +42,6 @@ async def test_records_sizes_but_no_content(tmp_path: Path) -> None:
 async def test_a_failure_to_write_is_only_logged(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (tmp_path / "file").write_text("")
+    (tmp_path / "file").write_text("", encoding="utf-8", newline="\n")
     await Ledger(tmp_path / "file" / "usage.jsonl").record("search", Report("x", 1))
     assert "usage not recorded" in capsys.readouterr().out

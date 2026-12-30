@@ -60,7 +60,9 @@ class Workspace:
         Returns:
             The path relative to the workspace when it is inside it, else the absolute path.
         """
-        return str(path.relative_to(self.root)) if path.is_relative_to(self.root) else str(path)
+        # Forward slashes work everywhere, and backslashes would be doubled in JSON.
+        shown = path.relative_to(self.root) if path.is_relative_to(self.root) else path
+        return shown.as_posix()
 
 
 def find_workspace(

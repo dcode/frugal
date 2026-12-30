@@ -101,11 +101,11 @@ output "web_id" {
 @pytest.fixture
 def workspace(tmp_path: Path) -> Workspace:
     """A project directory with files in every supported language."""
-    root = tmp_path / "project"
+    root = tmp_path.resolve() / "project"
     for name, content in FILES.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content)
+        path.write_text(content, encoding="utf-8", newline="\n")
     return Workspace(root)
 
 

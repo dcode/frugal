@@ -3,6 +3,7 @@
 import re
 from pathlib import Path
 
+from frugal_mcp.files import decode, to_lines
 from frugal_mcp.symbols.model import Symbol
 
 _HEADING = re.compile(r"(#{1,6})\s+(.+?)\s*#*$")
@@ -19,7 +20,7 @@ def extract(path: Path, source: bytes) -> list[Symbol]:
     Returns:
         One symbol per heading, reaching up to the next heading of the same or a higher level.
     """
-    lines = source.decode(errors="replace").splitlines()
+    lines = to_lines(decode(source))
     headings: list[tuple[int, int, str]] = []
     in_fence = False
     for number, line in enumerate(lines, 1):

@@ -10,6 +10,7 @@ from frugal_mcp.assist.client import Image
 from frugal_mcp.assist.secrets import holds_secrets, redact
 from frugal_mcp.budget import estimate_tokens
 from frugal_mcp.errors import InputError
+from frugal_mcp.files import decode, is_binary, to_lines
 from frugal_mcp.ripgrep import list_files
 from frugal_mcp.workspace import Workspace
 
@@ -65,7 +66,7 @@ async def collect(workspace: Workspace, paths: Sequence[str], text: str) -> Sour
     """
     sources = Sources()
     if text:
-        sources.texts["text"] = text.splitlines()
+        sources.texts["text"] = to_lines(text)
     skipped = []
     for path in paths:
         target = workspace.resolve(path)
@@ -103,10 +104,10 @@ def _load(file: Path, name: str, sources: Sources) -> str | None:
     data = file.read_bytes()
     if media_type := _IMAGE_TYPES.get(file.suffix.lower()):
         sources.images[name] = Image(media_type, base64.b64encode(data).decode())
-    elif b"\0" in data[:8192]:
+    elif is_binary(data):
         return "it is a binary file"
     else:
-        sources.texts[name] = data.decode(errors="replace").splitlines()
+        sources.texts[name] = to_lines(decode(data))
     return None
 
 

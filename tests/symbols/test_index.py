@@ -58,20 +58,20 @@ def test_suggest_offers_names_that_contain_or_resemble(symbols: list[Symbol]) ->
 
 async def test_only_changed_files_are_read_again(tmp_path: Path) -> None:
     file = tmp_path / "a.py"
-    file.write_text("def one(): ...\n")
+    file.write_text("def one(): ...\n", encoding="utf-8", newline="\n")
     os.utime(file, ns=(1, 1))
     index = SymbolIndex()
     first = await index.of_file(file)
     assert await index.of_file(file) is first
-    file.write_text("def two(): ...\n")
+    file.write_text("def two(): ...\n", encoding="utf-8", newline="\n")
     assert [symbol.name for symbol in await index.of_file(file)] == ["two"]
 
 
 async def test_files_that_cannot_be_indexed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    (tmp_path / "a.py").write_text("def one(): ...\n")
-    (tmp_path / "a.txt").write_text("def one(): ...\n")
+    (tmp_path / "a.py").write_text("def one(): ...\n", encoding="utf-8", newline="\n")
+    (tmp_path / "a.txt").write_text("def one(): ...\n", encoding="utf-8", newline="\n")
     index = SymbolIndex()
     assert await index.of_file(tmp_path / "a.txt") == []
     assert await index.of_file(tmp_path / "gone.py") == []

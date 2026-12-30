@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 
 from frugal_mcp.budget import HOST_OUTPUT_TOKENS, clip, estimate_tokens
 from frugal_mcp.errors import InputError
+from frugal_mcp.files import decode
 from frugal_mcp.report import Report
 from frugal_mcp.workspace import Workspace
 
@@ -62,7 +63,7 @@ async def digest(workspace: Workspace, path: str, max_tokens: int) -> Report:
         raise InputError(f"{path} is a directory; pass a log file.")
     if target.stat().st_size > MAX_BYTES:
         raise InputError(f"{path} is over {MAX_BYTES // 1_000_000} MB; use search on it instead.")
-    text = await asyncio.to_thread(target.read_text, errors="replace")
+    text = decode(await asyncio.to_thread(target.read_bytes))
     body = await asyncio.to_thread(condense, text, max_tokens)
     baseline = min(estimate_tokens(text), HOST_OUTPUT_TOKENS)
     return Report(f"{workspace.shorten(target)}: {body}", baseline)

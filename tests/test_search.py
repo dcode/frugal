@@ -62,7 +62,9 @@ async def test_files_only(workspace: Workspace) -> None:
 def busy(tmp_path: Path) -> Workspace:
     """Twenty files with thirty matches each."""
     for number in range(20):
-        (tmp_path / f"f{number:02}.txt").write_text("needle in a line\n" * 30)
+        (tmp_path / f"f{number:02}.txt").write_text(
+            "needle in a line\n" * 30, encoding="utf-8", newline="\n"
+        )
     return Workspace(tmp_path)
 
 
