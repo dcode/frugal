@@ -7,7 +7,9 @@ agent can read the rest by line number.
 import re
 from collections import Counter
 from collections.abc import Iterator
+from contextlib import suppress
 from dataclasses import dataclass, field
+from datetime import datetime
 from itertools import zip_longest
 
 from frugal_mcp.budget import clip, estimate_tokens
@@ -41,6 +43,10 @@ _DETAIL = re.compile(
     r"(?P<state>new|deleted) file mode|(?:rename|copy) from (?P<was>.+)"
     r"|(?:rename|copy) to (?P<name>.+)|new mode (?P<mode>\d+)|Binary files |GIT binary patch"
 )
+_DATE = re.compile(r"(?:Author)?Date: +(.+)")
+_ISO_DATE = re.compile(r"\d{4}-\d\d-\d\d")
+# How git writes dates in its log and in mailed patches.
+_DATE_FORMATS = ("%a %b %d %H:%M:%S %Y %z", "%a, %d %b %Y %H:%M:%S %z")
 _BINARY_DATA = re.compile(r"\S*|(?:literal|delta) \d+")
 _SUBJECT = re.compile(r"(?: {4}|Subject: (?:\[PATCH[^]]*\] )?)(\S.*)")
 # Lines around the hunks that say nothing more, such as the signature under a mailed patch.
@@ -83,8 +89,10 @@ class _Change:
     weight: int = 0
     shown: int = 0
     """How many lines to show, from the start of ``order``."""
+    times: int = 1
+    """How often this same change was made."""
     copies: list[_File] = field(default_factory=list)
-    """The other files that have this same change, once for each time."""
+    """The other files that have this same change."""
 
     def is_removal(self, index: int) -> bool:
         return "-" in self.lines[index][: self.marks]
@@ -132,9 +140,9 @@ class _Change:
 
     def heading(self) -> str:
         parts = [f"@@ {self.line}", clip(self.context, 80)]
-        if self.copies:
-            names = {file.name for file in self.copies}
-            parts.append(f"[x{len(self.copies) + 1}, also in {_first_few(sorted(names))}]")
+        if self.times > 1:
+            names = sorted({file.name for file in self.copies})
+            parts.append(f"[x{self.times}{', also in ' if names else ''}{_first_few(names)}]")
         return " ".join(filter(None, parts))
 
     def render(self) -> Iterator[str]:
@@ -154,7 +162,7 @@ class _File:
     name: str
     first: int
     last: int
-    commit: str = ""
+    commit: _Commit | None = None
     notes: list[str] = field(default_factory=list)
     added: int = 0
     removed: int = 0
@@ -168,6 +176,10 @@ class _File:
         if "deleted" in self.notes or _UNIMPORTANT.search(self.name):
             return LAST_RANK
         return 2 if _DOCS.search(self.name) else 1 if _SUPPORT.search(self.name) else 0
+
+    def importance(self) -> tuple[int, int]:
+        """Sort key: the most telling files first, and of those the most changed."""
+        return self.rank(), -_size(self)
 
     def heading(self) -> str:
         parts = [f"+{self.added} -{self.removed}"] if self.added or self.removed else []
@@ -183,12 +195,36 @@ class _File:
 
 
 @dataclass(slots=True)
+class _Commit:
+    """A commit in the output of ``git log -p`` or ``git show``."""
+
+    id: str
+    first: int
+    last: int = 0
+    date: str = ""
+    subject: str = ""
+    files: list[_File] = field(default_factory=list)
+
+    def heading(self, named: int = 0) -> str:
+        """Name the commit and say how much it changes.
+
+        Args:
+            named: How many of its files are listed below.
+        """
+        what = f"{len(self.files)} files, {_counts(self.files)}" if self.files else "no diff"
+        if named < len(self.files):
+            what += f", {len(self.files) - named} not named"
+        name = " ".join(filter(None, [self.id, self.date, clip(self.subject, 100)]))
+        return f"commit {name} ({what}) [{self.first}-{self.last}]"
+
+
+@dataclass(slots=True)
 class _Diff:
     """A diff, or several from different commits."""
 
     lines: list[str]
     files: list[_File] = field(default_factory=list)
-    commits: int = 0
+    commits: list[_Commit] = field(default_factory=list)
     other: list[int] = field(default_factory=list)
     """Lines that are no part of a diff."""
     warnings: list[int] = field(default_factory=list)
@@ -213,28 +249,32 @@ def condense_diff(text: str, max_tokens: int) -> str | None:
         return None
     _set_apart(diff.files)
     output = list(_other_text(diff))
-    files, budget = _choose_files(diff.files, max_tokens - estimate_tokens("\n".join(output)))
+    budget = max_tokens - estimate_tokens("\n".join(output))
+    commits, budget = _choose_commits(diff.commits, budget)
+    listed = [file for file in diff.files if file.commit is None or file.commit in commits]
+    files, budget = _choose_files(listed, budget)
     _choose_changes(files, budget)
-    commit = ""
-    for file in files:
-        if file.commit != commit:
-            commit = file.commit
-            output.append(commit)
-        output.append(file.heading())
-        for change in file.changes:
-            output += change.render() if change.shown else ()
-    if len(files) < len(diff.files):
+    for commit in (None, *commits):
+        named = [file for file in files if file.commit is commit]
+        if commit:
+            output.append(commit.heading(len(named)))
+        for file in named:
+            output.append(file.heading())
+            for change in file.changes:
+                output += change.render() if change.shown else ()
+    if len(commits) < len(diff.commits):
+        rest = diff.commits[len(commits) :]
+        output.append(f"… {len(rest)} more commits [{rest[0].first}-{rest[-1].last}]")
+    elif len(files) < len(diff.files) and len(commits) <= 1:
         output.append(_left_out(diff.files, files))
     return "\n".join([_totals(diff), *output])
 
 
 def _totals(diff: _Diff) -> str:
     names = len({file.name for file in diff.files})
-    commits = f" in {diff.commits} commits" if diff.commits > 1 else ""
-    added = sum(file.added for file in diff.files)
-    removed = sum(file.removed for file in diff.files)
+    commits = f" in {len(diff.commits)} commits" if len(diff.commits) > 1 else ""
     return (
-        f"{len(diff.lines)} lines, diff of {names} files{commits}, +{added} -{removed} "
+        f"{len(diff.lines)} lines, diff of {names} files{commits}, {_counts(diff.files)} "
         "([a-b]: lines of this diff; @@ n: line of the changed file)"
     )
 
@@ -254,41 +294,53 @@ def _set_apart(files: list[_File]) -> None:
 
     Of a repeated change, the one in the most important file stays.
     """
-    seen: dict[tuple[str, ...], _Change] = {}
+    seen: dict[tuple[str, ...], tuple[_File, _Change]] = {}
     for file in sorted(files, key=_File.rank):
         new = []
         for change in file.changes:
             if change.is_layout():
                 file.layout_only += 1
-            elif first := seen.get(change.key()):
-                first.copies.append(file)
-                file.repeated.append(first)
+            elif found := seen.get(change.key()):
+                owner, first = found
+                first.times += 1
+                if owner is not file:
+                    first.copies.append(file)
+                    file.repeated.append(first)
             else:
-                seen[change.key()] = change
+                seen[change.key()] = (file, change)
                 change.rank_lines()
                 new.append(change)
         file.changes = new
 
 
+def _choose_commits(commits: list[_Commit], budget: int) -> tuple[list[_Commit], int]:
+    """Choose which commits to name: all, or the first ones, in two thirds of the budget."""
+    limit = budget * 2 // 3
+    spent = 0
+    for index, commit in enumerate(commits):
+        spent += estimate_tokens(f"{commit.heading()}\n")
+        # Naming one is the least there is to say.
+        if spent > limit and index:
+            return commits[:index], budget - limit
+    return commits, budget - spent
+
+
 def _choose_files(files: list[_File], budget: int) -> tuple[list[_File], int]:
     """Choose which files to name: all of them, or the most telling in half of the budget."""
-    # Until changes are chosen, headings do not say yet how many are repeats of others.
+    # Until changes are chosen, headings do not say yet how many are shown at another file.
+    note = ", 99 changes shown at another file"
     costs = [
-        estimate_tokens(
-            f"{file.heading()}{', 99 changes shown at another file' if file.repeated else ''}\n"
-        )
-        for file in files
+        estimate_tokens(f"{file.heading()}{note if file.repeated else ''}\n") for file in files
     ]
-    for index, file in enumerate(files):
-        if file.commit and (index == 0 or files[index - 1].commit != file.commit):
-            costs[index] += estimate_tokens(f"{file.commit}\n")
     if sum(costs) <= budget // 2:
         return files, budget - sum(costs)
-    ranked = sorted(range(len(files)), key=lambda i: (files[i].rank(), -_size(files[i]), i))
+    # First the best file of each commit, then the second best of each, and so on.
+    turns = _turns(files)
+    ranked = sorted(range(len(files)), key=lambda i: (turns[i], files[i].importance(), i))
     chosen = set()
     spent = estimate_tokens(_left_out(files, []))
     for index in ranked:
-        # Naming one file is the least there is to say.
+        # Naming one is the least there is to say.
         if chosen and spent + costs[index] > budget // 2:
             break
         spent += costs[index]
@@ -296,19 +348,32 @@ def _choose_files(files: list[_File], budget: int) -> tuple[list[_File], int]:
     return [file for index, file in enumerate(files) if index in chosen], budget - spent
 
 
+def _turns(files: list[_File]) -> list[int]:
+    """Say for each file how many of its commit are more important; 0 for all of a plain diff."""
+    if len({id(file.commit) for file in files}) == 1:
+        return [0] * len(files)
+    seen: Counter[int] = Counter()
+    turns = [0] * len(files)
+    for index in sorted(range(len(files)), key=lambda i: files[i].importance()):
+        turns[index] = seen[id(files[index].commit)]
+        seen[id(files[index].commit)] += 1
+    return turns
+
+
 def _choose_changes(files: list[_File], budget: int) -> None:
     """Choose how much of each change to show, until the budget is spent."""
     # The biggest change of each file, then the second biggest of each, and so on. Going from top
     # to bottom instead would mostly show imports, and the files that come first in the alphabet.
+    # Before all that comes one change of each commit.
     ranked = [
-        (file.rank(), place, -_size(file), change)
-        for file in files
+        (turn + place > 0, file.rank(), place, -_size(file), change)
+        for file, turn in zip(files, _turns(files), strict=True)
         for place, change in enumerate(sorted(file.changes, key=lambda c: -c.weight))
     ]
-    ranked.sort(key=lambda item: item[:3])
+    ranked.sort(key=lambda item: item[:4])
     for is_last in (False, True):
         for limit in _ROUNDS:
-            for rank, _, _, change in ranked:
+            for _, rank, _, _, change in ranked:
                 if (rank == LAST_RANK) is is_last:
                     budget = _show(change, limit, budget)
 
@@ -336,8 +401,11 @@ def _left_out(files: list[_File], shown: list[_File]) -> str:
     rest = [file for file in files if id(file) not in names]
     places = Counter(file.name.rpartition("/")[0] or "." for file in rest)
     listed = _first_few([f"{place} ({count})" for place, count in places.most_common()], 8)
-    added, removed = sum(file.added for file in rest), sum(file.removed for file in rest)
-    return f"… {len(rest)} more files, +{added} -{removed}, in {listed}"
+    return f"… {len(rest)} more files, {_counts(rest)}, in {listed}"
+
+
+def _counts(files: list[_File]) -> str:
+    return f"+{sum(file.added for file in files)} -{sum(file.removed for file in files)}"
 
 
 def _size(file: _File) -> int:
@@ -355,7 +423,7 @@ def _parse(lines: list[str]) -> _Diff | None:
     if not _START.match(first):
         return None
     diff = _Diff(lines)
-    commit = ""
+    commit = None
     # Whether the lines right after "diff --git" are being read, which describe the file.
     in_header = False
     index = 0
@@ -364,11 +432,11 @@ def _parse(lines: list[str]) -> _Diff | None:
         index += 1
         if header := _GIT_FILE.fullmatch(line):
             name = _git_name(header[2]) if header[1] == "git" else _unquote(header[2])
-            diff.files.append(_File(name, index, index, commit))
+            _add_file(diff, _File(name, index, index, commit))
             in_header = True
         elif line.startswith("--- ") and index < len(lines) and lines[index].startswith("+++ "):
             if not in_header:
-                diff.files.append(_File("", index, index, commit))
+                _add_file(diff, _File("", index, index, commit))
             _read_names(line[4:], lines[index][4:], diff.files[-1])
             in_header = False
             index += 1
@@ -383,15 +451,27 @@ def _parse(lines: list[str]) -> _Diff | None:
             _read_detail(detail, diff.files[-1])
             diff.files[-1].last = index
         elif (found := _COMMIT.fullmatch(line)) and _is_commit(lines, index):
-            index, subject = _read_message(lines, index)
-            commit = f"commit {found[1][:10]} {clip(subject or found[2], 100)}"
-            diff.commits += 1
+            commit = _Commit(found[1][:10], index)
+            index = _read_message(lines, index, commit)
+            commit.subject = commit.subject or found[2]
+            diff.commits.append(commit)
             in_header = False
         elif _is_warning(line):
             diff.warnings.append(index - 1)
         elif not _NOISE.match(line):
             diff.other.append(index - 1)
-    return diff if diff.files and len(diff.other) <= MAX_OTHER_TEXT else None
+    if not diff.files or len(diff.other) > MAX_OTHER_TEXT:
+        return None
+    for place, commit in enumerate(diff.commits, 1):
+        is_final = place == len(diff.commits)
+        commit.last = len(lines) if is_final else diff.commits[place].first - 1
+    return diff
+
+
+def _add_file(diff: _Diff, file: _File) -> None:
+    diff.files.append(file)
+    if file.commit:
+        file.commit.files.append(file)
 
 
 def _is_warning(line: str) -> bool:
@@ -406,16 +486,27 @@ def _is_commit(lines: list[str], index: int) -> bool:
     return bool(_GIT_FILE.fullmatch(lines[index]) or _COMMIT.fullmatch(lines[index]))
 
 
-def _read_message(lines: list[str], index: int) -> tuple[int, str]:
-    """Skip to the end of a commit's description; return where that is, and its first line."""
-    subject = ""
+def _read_message(lines: list[str], index: int, commit: _Commit) -> int:
+    """Read the date and the first line of a commit's description, and return where it ends."""
     while index < len(lines) and not _GIT_FILE.fullmatch(lines[index]):
         if _COMMIT.fullmatch(lines[index]):
             break
-        if not subject and (found := _SUBJECT.match(lines[index])):
-            subject = found[1]
+        if not commit.date and (found := _DATE.match(lines[index])):
+            commit.date = _short_date(found[1])
+        elif not commit.subject and (found := _SUBJECT.match(lines[index])):
+            commit.subject = found[1]
         index += 1
-    return index, subject
+    return index
+
+
+def _short_date(text: str) -> str:
+    """Return the day as 2026-12-30, or a text such as "2 days ago" as it is."""
+    if found := _ISO_DATE.match(text):
+        return found[0]
+    for form in _DATE_FORMATS:
+        with suppress(ValueError):
+            return datetime.strptime(text, form).date().isoformat()
+    return clip(text, 30)
 
 
 def _read_detail(detail: re.Match[str], file: _File) -> None:

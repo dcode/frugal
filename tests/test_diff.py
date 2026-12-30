@@ -176,35 +176,92 @@ def test_files_added_and_removed_without_git() -> None:
     ]
 
 
-def test_commits_are_named_with_their_subject() -> None:
-    log = (
-        "commit 574665141c78a374 (HEAD -> main)\nAuthor: t <t@example.com>\n\n    Second\n\n"
-        f"    Body.\n\n{git('a.py', '+2')}\n"
-        f"commit 0123456789abcdef\nMerge: 1 2\n\n    Merge\n\ncommit 45ec67545f00\n\n    First\n\n"
-        f"{git('a.py', '+1')}"
-    )
-    result = condense_diff(log, 2000)
+LOG = f"""\
+commit 574665141c78a3749092c227688cb8e4f2071c0e (HEAD -> main)
+Author: t <t@example.com>
+Date:   Wed Dec 30 08:05:20 2026 -0700
+
+    Second
+
+    Body.
+
+{git("a.py", "+2")}{git("b.py", "+3", "+4")}
+commit 0123456789abcdef0123456789abcdef01234567
+Merge: 1 2
+Author:     t <t@example.com>
+AuthorDate: 2026-12-29 23:59:59 -0700
+CommitDate: 2026-12-30 08:05:20 -0700
+
+    Merge
+
+commit 45ec67545f00a3749092c227688cb8e4f2071c0e
+Date:   3 days ago
+
+    First
+
+{git("a.py", "+1")}"""
+
+
+def commits(text: str, max_tokens: int = 2000) -> list[str]:
+    return [line for line in body(text, max_tokens) if line.startswith("commit ")]
+
+
+def test_every_commit_is_listed() -> None:
+    result = condense_diff(LOG, 2000)
     assert result is not None
-    assert "diff of 1 files in 3 commits, +2 -0" in result
-    assert [line for line in result.splitlines() if line.startswith("commit")] == [
-        "commit 574665141c Second",
-        "commit 45ec67545f First",
+    assert "diff of 2 files in 3 commits, +4 -0" in result
+    assert commits(LOG) == [
+        "commit 574665141c 2026-12-30 Second (2 files, +3 -0) [1-20]",
+        "commit 0123456789 2026-12-29 Merge (no diff) [21-28]",
+        "commit 45ec67545f 3 days ago First (1 files, +1 -0) [29-38]",
     ]
 
 
 def test_mailed_patch_and_short_log() -> None:
     patch = (
         "From 574665141c78a3749092c227688cb8e4f2071c0e Mon Sep 17 00:00:00 2001\n"
-        "From: t <t@example.com>\nSubject: [PATCH 1/2] Do it\n\n---\n a.py | 1 +\n\n"
-        f"{git('a.py', '+1')}-- \n2.43.0\n"
+        "From: t <t@example.com>\nDate: Wed, 30 Dec 2026 08:05:20 -0700\n"
+        f"Subject: [PATCH 1/2] Do it\n\n---\n a.py | 1 +\n\n{git('a.py', '+1')}-- \n2.43.0\n"
     )
-    assert body(patch)[0] == "commit 574665141c Do it"
+    assert commits(patch) == ["commit 574665141c 2026-12-30 Do it (1 files, +1 -0) [1-15]"]
     short = f"5746651 Second\n{git('a.py', '+2')}45ec675 Merge\n0123456 First\n{git('a.py', '+1')}"
-    assert [line for line in body(short) if line.startswith("commit")] == [
-        "commit 5746651 Second",
-        "commit 0123456 First",
+    assert commits(short) == [
+        "commit 5746651 Second (1 files, +1 -0) [1-6]",
+        "commit 45ec675 Merge (no diff) [7-7]",
+        "commit 0123456 First (1 files, +1 -0) [8-13]",
     ]
-    assert body(f"{git('a.py', '+1')}45ec675 Empty\n") == ["a.py +1 -0 [1-5]", "@@ 1", "+1"]
+    last = f"{git('a.py', '+1')}45ec675 Empty\n"
+    assert body(last)[-1] == "commit 45ec675 Empty (no diff) [6-6]"
+
+
+def test_each_commit_gets_a_share_of_the_budget() -> None:
+    big = "".join(git(f"src/{n}.py", *(f"+def f{n}_{m}():" for m in range(20))) for n in range(20))
+    small = git("README.md", "+Small.")
+    log = (
+        f"1234567 Big\n{big}2345678 Small\n{small}3456789 Also big\n{big.replace('def f', 'def g')}"
+    )
+    result = body(log, 400)
+    assert [line.split(" (")[0] for line in result if line.startswith("commit")] == [
+        "commit 1234567 Big",
+        "commit 2345678 Small",
+        "commit 3456789 Also big",
+    ]
+    assert "+Small." in result
+    assert " not named) [1-" in result[0]
+    assert not any(line.endswith("more files") for line in result)
+
+
+def test_a_long_history_names_the_first_commits() -> None:
+    log = "".join(
+        f"commit {n:040x}\n\n    {'Subject ' * 8}\n\n{git(f'{n}.py', f'+{n}')}"
+        for n in range(1, 61)
+    )
+    result = body(log, 300)
+    named = len(commits(log, 300))
+    assert result[-1] == f"… {60 - named} more commits [{named * 9 + 1}-540]"
+    assert 3 < named < 30
+    assert len("\n".join(result)) < 300 * 3.6
+    assert len(commits(log, 5)) == 1
 
 
 def test_other_text_is_never_hidden() -> None:
@@ -275,6 +332,14 @@ def test_a_repeated_change_stays_with_the_most_important_file() -> None:
     ]
 
 
+def test_a_change_repeated_in_one_file() -> None:
+    assert body(git("a.py", "+v = 2", " x", "+v = 2")) == [
+        "a.py +2 -0 [1-7]",
+        "@@ 1 [x2]",
+        "+v = 2",
+    ]
+
+
 def test_layout_is_counted_but_not_shown() -> None:
     text = git("a.tf", "-a = 1", "+a   = 1", " x", "-f(a,", "-  b)", "+f(a, b)", " y", "+z")
     assert body(text) == ["a.tf +3 -3, 2 changes of only whitespace [1-12]", "@@ 5", "+z"]
@@ -335,13 +400,6 @@ def test_files_that_do_not_fit_are_summed_up() -> None:
     assert result[-1].startswith(f"… {100 - named} more files, +{100 - named} -0, in src/")
     assert result[-1].endswith("and 4 more")
     assert len("\n".join(result)) < 300 * 3.6
-
-
-def test_commits_count_against_the_budget() -> None:
-    log = "".join(
-        f"commit {n:040x}\n\n    {'Subject ' * 8}\n\n{git(f'{n}.py', f'+{n}')}" for n in range(60)
-    )
-    assert len("\n".join(body(log, 300))) < 300 * 3.6
 
 
 def test_one_file_is_always_named() -> None:

@@ -181,6 +181,11 @@ unchanged ones around them:
   first; in a long change, the lines that define something. In file order, the budget went to CI
   settings and imports.
 - **Shown once or only counted:** the same change in many files, and changes of only whitespace.
+- **Every commit of a log is listed** with its hash, date, subject, counts and place, and up to two
+  thirds of the budget go to that list. The first version went by importance alone, so of ten
+  commits in other projects it named five to ten, and no dates. An agent asked to review the
+  last ten called `ask` as well, probably for that reason.
+  What is left is shared: one file and one change of each commit come before the rest.
 
 File names and line counts were compared with `git diff --numstat` for 1,190 commits of Flask, a
 Terraform module, an Ansible role and this project (3,760 file changes): no differences. Diffs

@@ -43,8 +43,10 @@ environment. Tick each one when it is checked.
       fault of the server: the extension's path began with `~`, which Goose does not replace. The
       README now says so. When tools are missing, look for "failed to start extension" in
       `~/.local/state/goose/logs`.
-- [ ] `digest` on a real `git diff` in a Goose session: does the agent use it, and does it find
-      what it needs without reading the diff afterwards?
+- [x] `digest` on a real history in a Goose session (2026-12-30): the agent chose it by itself for
+      ten commits, 4,976 lines. It then called `ask` for a list of the commits, probably because
+      `digest` named only some of them, without dates. It now lists them all.
+- [ ] The same request again: is `digest` enough now, or does the agent still call `ask`?
 - [ ] The answers of `ask` should now be plain and short, since the rules follow the question.
 - [ ] `ask` with the real models: a file long enough to be read in parts, an image and a
       `json_shape`. Note whether the citations hold up.
