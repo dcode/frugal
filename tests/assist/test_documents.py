@@ -1,6 +1,7 @@
 """Tests for collecting and splitting what an assist model reads."""
 
 import base64
+from pathlib import Path
 
 import pytest
 
@@ -23,6 +24,26 @@ async def test_reads_files_directories_and_text(workspace: Workspace) -> None:
     assert sources.texts["text"] == ["pasted", "text"]
     assert sources.tokens > 100
     assert sources.notes == []
+
+
+async def test_files_elsewhere_get_short_names(workspace: Workspace, tmp_path: Path) -> None:
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    for name in ("README.md", "a.log", "text"):
+        (logs / name).write_text("x\n", encoding="utf-8", newline="\n")
+    one = await collect(workspace, [str(logs / "a.log")], "")
+    assert list(one.texts) == ["a.log"]
+    directory = await collect(workspace, [str(logs)], "")
+    assert list(directory.texts) == ["logs/README.md", "logs/a.log", "logs/text"]
+    # Two files, or a file and the pasted text, never share a name.
+    paths = ["README.md", str(logs / "README.md"), str(logs / "text"), "README.md"]
+    alike = await collect(workspace, paths, "pasted")
+    assert list(alike.texts) == [
+        "text",
+        "README.md",
+        (logs / "README.md").as_posix(),
+        (logs / "text").as_posix(),
+    ]
 
 
 async def test_reads_pictures(workspace: Workspace) -> None:

@@ -139,8 +139,7 @@ def register_tools(server: MCPServer, ledger: Ledger, reader: Reader | None) -> 
     ) -> Report:
         """Have a free model read files, images or text, and answer a question with citations.
 
-        Use it instead of reading a lot yourself. It is less capable than you: check the cited
-        lines before acting on them.
+        Use it instead of reading a lot yourself. Check the cited lines before acting on them.
         """
         return await reader.ask(
             _workspace(context), Question(question, json_shape, max_words), paths, text

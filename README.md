@@ -12,7 +12,7 @@ Local tools that let a coding agent find, read and digest things for fewer token
 | `digest` | The errors, summary and one line of each kind from a log, with line numbers | Raw output of Ansible, Terraform or a test run |
 | `ask` | An answer from a free model that read the files or images, with citations | Reading a lot of text itself |
 
-All five cost about 870 tokens of definitions per request. Nothing starts another program:
+All five cost about 830 tokens of definitions per request. Nothing starts another program:
 ripgrep and the parsers are libraries loaded into Python, so this also works on machines where
 only approved executables may run (for example under Santa on macOS). It needs
 [uv](https://docs.astral.sh/uv/) and Python 3.14, which uv can install.
@@ -33,15 +33,24 @@ uv run --project ~/.agents/plugins/frugal frugal-mcp doctor
 The next session has the tools, named `frugal_tools__search` and so on. Update with
 `goose plugin update frugal`.
 
-**Desktop** loads the same plugin, except in sessions where you pick extensions by hand: those
-get only what you picked. To have it in that list too, add it as an extension (Extensions, Add
-custom extension, type STDIO) with this command:
+### Goose Desktop
+
+Desktop does not start the MCP servers of plugins once any extension is enabled in its settings
+(seen in 1.64); it only uses their skills and hooks. Add the installed copy as an extension instead:
+Extensions, Add custom extension, type STDIO, with your own home directory in this command:
 
 ```text
-uvx --from git+https://github.com/dcode/frugal frugal-mcp serve
+uv run --quiet --frozen --no-dev --project /Users/you/.agents/plugins/frugal frugal-mcp serve
 ```
 
-Do not enable both for the same session, or the agent pays for two sets of tools.
+The command line reads the same extension list and would now load frugal twice, at about 830
+tokens per request. Turn the plugin's own copy off in `~/.config/goose/settings.json`:
+
+```json
+{ "disabledPlugins": ["frugal"] }
+```
+
+`goose plugin update frugal` still updates it. The tools are then named `frugal__search` and so on.
 
 ## Set up the free models
 

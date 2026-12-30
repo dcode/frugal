@@ -9,10 +9,11 @@ Last updated: 2026-12-30.
 
 - **Version:** 0.1.0, on GitHub as `dcode/frugal`, not yet tagged.
 - **State:** all five tools work, from unit tests up to the real Goose CLI with a fake model.
-  `ask` works from Goose on macOS with a real model, with correct citations.
+  `ask` works from Goose on macOS, command line and Desktop, with a real model and correct
+  citations.
 - **Tests:** passing, 100% branch coverage. All hooks clean.
-- **Next action:** the open checks under "Confirm against the real thing", starting with `ask` on
-  a long file, an image and a `json_shape`.
+- **Next action:** find out why the server did not start at first in a Desktop session (see
+  "Confirm against the real thing").
 
 ## Done
 
@@ -36,17 +37,21 @@ environment. Tick each one when it is checked.
       answered (2026-12-30). The larger took 10 s and 7.6 s, the smaller 3 s and 3.3 s.
 - [x] `ask` with a real model from Goose on macOS (2026-12-30). The first answer was right but
       cited no lines. With the instruction repeated next to the question, the same question got
-      six citations, all correct. One short file so far.
-- [ ] `ask` with the real models: a long file, an image and a `json_shape`. Note whether the
-      citations hold up.
+      six citations, all correct. A log file was also answered correctly.
+- [ ] Goose Desktop, 2026-12-30: frugal was enabled but its tools were missing for the first five
+      requests, until the agent disabled and enabled it. The reason is in Goose's log ("failed to
+      start extension"). Starting normally takes under a second, and Goose waits about 8 s.
+- [ ] The answers of `ask` should now be plain and short, since the rules follow the question.
+- [ ] `ask` with the real models: a file long enough to be read in parts, an image and a
+      `json_shape`. Note whether the citations hold up.
 - [ ] `ask` with a very long text and a model with a window of about 1M tokens. One request can
       then hold about 630,000 tokens, and has 120 s to start answering. If that fails, lower
       `context_tokens`; if it keeps happening, cap the size of a part in `reader.py`.
 - [ ] macOS under an execution allowlist such as Santa: `goose plugin install`, then a `search`.
       It has to allow `uv` and the Python 3.14 it uses; the ripgrep and tree-sitter libraries
       should not matter.
-- [ ] Goose Desktop: that the plugin's tools show up in a new session. Its server part
-      (`goose acp`) was tested, the app itself was not.
+- [x] Goose Desktop: it does not start servers from plugins; added as an extension it works.
+      See README.md and DESIGN.md, "Packaging".
 - [x] `frugal-mcp set-key` on macOS, and that Goose finds the key once its Python is allowed.
 - [ ] macOS: start Goose with a Python that is not allowed yet. All five tools should load, and the
       permission prompt should appear only at the first `ask`.
@@ -59,9 +64,11 @@ environment. Tick each one when it is checked.
 Rough order. Each item is one pull request or one focused commit.
 
 1. Fix what the checks above turn up.
-2. Does the agent choose these tools? Look through a few real Goose sessions for `rg` and `cat`
+2. Report to Goose that Desktop leaves out MCP servers from plugins, and that a slow answer to its
+   first message makes it drop a server.
+3. Does the agent choose these tools? Look through a few real Goose sessions for `rg` and `cat`
    calls that should have used them, and adjust the docstrings.
-3. `ask` with a URL: fetch the page and have the free model read it. Needs a decision on which
+4. `ask` with a URL: fetch the page and have the free model read it. Needs a decision on which
    hosts to allow.
 
 ## Later

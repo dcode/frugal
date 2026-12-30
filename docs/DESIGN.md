@@ -143,8 +143,11 @@ refactoring; leave it off otherwise.
   at once.
 - **Lines are numbered** in the prompt, so that answers can cite `file:line`. Citations of files
   or lines that do not exist are reported to the agent; the tool description also tells it to
-  check. A citation that exists can still be wrong. The first real model cited nothing until
-  the prompt asked for citations again right after the question. An answer without any is marked.
+  check. A citation that exists can still be wrong. An answer without any is marked.
+- **The rules follow the question**, after the documents. With a real service, rules in the system
+  message alone had no visible effect: no citations, and headings, emoji and a preamble in spite of
+  "be terse". Either the model forgets them or the service replaces the message.
+- **Files outside the project get short names** in the prompt, because each citation repeats them.
 - **Long text is read in parts**, side by side, and the notes are combined in a last request. The
   size of a part comes from the smallest configured context window.
 - **Time limit of 270 s**, just under the 300 s after which Goose gives up.
@@ -173,6 +176,11 @@ own approval of commands still applies.
   for `.goose-plugin/plugin.json` first, and accepts `mcpServers` inside it. It replaces
   `${PLUGIN_ROOT}` but not `${PLUGIN_DATA}`, so there the virtual environment is created in the
   plugin's directory. Drop this file when Goose reads `mcp.json`.
+- **Goose Desktop needs an extension, not the plugin.** For a new session it sends the extensions
+  enabled in `config.yaml`, and Goose takes such a list as the whole session, so servers from
+  plugins are left out (`selectedExtensionConfigs` in `ui/desktop/src/sessions.ts`, and
+  `goose/src/acp/server.rs`). The extension runs the plugin's own directory, so that there is one
+  copy to update and one Python for the keychain to trust.
 - **Claude Code** has its own manifest and variable name, in `.claude-plugin/`.
 - **No hooks.** In Goose a hook can block a call but not change its output, so it cannot save
   tokens.

@@ -65,6 +65,7 @@ async def collect(workspace: Workspace, paths: Sequence[str], text: str) -> Sour
         InputError: There is nothing to read, or a named file cannot be sent.
     """
     sources = Sources()
+    named_as = {"text": Path()} if text else {}
     if text:
         sources.texts["text"] = to_lines(text)
     skipped = []
@@ -75,7 +76,9 @@ async def collect(workspace: Workspace, paths: Sequence[str], text: str) -> Sour
         if len(files) > MAX_FILES:
             raise InputError(f"{path} has {len(files)} files; name a smaller directory.")
         for file in files:
-            name = workspace.shorten(file)
+            name = _name(workspace, file, target)
+            if named_as.setdefault(name, file) != file:
+                name = file.as_posix()
             if problem := await asyncio.to_thread(_load, file, name, sources):
                 if named:
                     raise InputError(f"{name} was not sent to the assist model: {problem}.")
@@ -93,6 +96,13 @@ async def collect(workspace: Workspace, paths: Sequence[str], text: str) -> Sour
     if not sources.texts and not sources.images:
         raise InputError("Nothing to read: pass paths of text files or images, or text.")
     return sources
+
+
+def _name(workspace: Workspace, file: Path, asked_for: Path) -> str:
+    """Name a file as short as the agent will still recognize. Every citation repeats it."""
+    if file.is_relative_to(workspace.root):
+        return workspace.shorten(file)
+    return file.relative_to(asked_for.parent).as_posix()
 
 
 def _load(file: Path, name: str, sources: Sources) -> str | None:
