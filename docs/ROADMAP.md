@@ -12,8 +12,8 @@ Last updated: 2026-12-30.
   `ask` works from Goose on macOS, command line and Desktop, with a real model and correct
   citations.
 - **Tests:** passing, 100% branch coverage. All hooks clean.
-- **Next action:** find out why the server did not start at first in a Desktop session (see
-  "Confirm against the real thing").
+- **Next action:** the open checks under "Confirm against the real thing", starting with whether
+  the answers of `ask` are now plain and short.
 
 ## Done
 
@@ -38,9 +38,10 @@ environment. Tick each one when it is checked.
 - [x] `ask` with a real model from Goose on macOS (2026-12-30). The first answer was right but
       cited no lines. With the instruction repeated next to the question, the same question got
       six citations, all correct. A log file was also answered correctly.
-- [ ] Goose Desktop, 2026-12-30: frugal was enabled but its tools were missing for the first five
-      requests, until the agent disabled and enabled it. The reason is in Goose's log ("failed to
-      start extension"). Starting normally takes under a second, and Goose waits about 8 s.
+- [x] Goose Desktop, 2026-12-30: frugal was enabled but its tools were missing at first. Not a
+      fault of the server: the extension's path began with `~`, which Goose does not replace. The
+      README now says so. When tools are missing, look for "failed to start extension" in
+      `~/.local/state/goose/logs`.
 - [ ] The answers of `ask` should now be plain and short, since the rules follow the question.
 - [ ] `ask` with the real models: a file long enough to be read in parts, an image and a
       `json_shape`. Note whether the citations hold up.

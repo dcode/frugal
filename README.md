@@ -43,6 +43,10 @@ Extensions, Add custom extension, type STDIO, with your own home directory in th
 uv run --quiet --frozen --no-dev --project /Users/you/.agents/plugins/frugal frugal-mcp serve
 ```
 
+Write the path out in full. Goose starts servers without a shell, so `~` is not replaced and the
+server does not start. After correcting a path, start a new session: the old one keeps the old
+setting.
+
 The command line reads the same extension list and would now load frugal twice, at about 830
 tokens per request. Turn the plugin's own copy off in `~/.config/goose/settings.json`:
 
