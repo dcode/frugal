@@ -179,8 +179,12 @@ own approval of commands still applies.
 - **Goose Desktop needs an extension, not the plugin.** For a new session it sends the extensions
   enabled in `config.yaml`, and Goose takes such a list as the whole session, so servers from
   plugins are left out (`selectedExtensionConfigs` in `ui/desktop/src/sessions.ts`, and
-  `goose/src/acp/server.rs`). The extension runs the plugin's own directory, so that there is one
-  copy to update and one Python for the keychain to trust.
+  `goose/src/acp/server.rs`). Reported as
+  [aaif-goose/goose#14656](https://github.com/aaif-goose/goose/issues/14656). The extension runs
+  the plugin's own directory, so that there is one copy to update and one Python for the keychain
+  to trust.
+  <!-- TODO: remove this item when Goose Desktop starts MCP servers from plugins:
+  https://github.com/aaif-goose/goose/issues/14656 -->
 - **Claude Code** has its own manifest and variable name, in `.claude-plugin/`.
 - **No hooks.** In Goose a hook can block a call but not change its output, so it cannot save
   tokens.

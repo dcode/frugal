@@ -65,8 +65,10 @@ environment. Tick each one when it is checked.
 Rough order. Each item is one pull request or one focused commit.
 
 1. Fix what the checks above turn up.
-2. Report to Goose that Desktop leaves out MCP servers from plugins, and that a slow answer to its
-   first message makes it drop a server.
+2. Watch [aaif-goose/goose#14656](https://github.com/aaif-goose/goose/issues/14656): Desktop
+   leaves out MCP servers from plugins. When it is fixed, follow the TODO comments in README.md
+   and DESIGN.md. Not reported yet: a slow answer to Goose's first message makes it drop a
+   server.
 3. Does the agent choose these tools? Look through a few real Goose sessions for `rg` and `cat`
    calls that should have used them, and adjust the docstrings.
 4. `ask` with a URL: fetch the page and have the free model read it. Needs a decision on which
@@ -80,7 +82,8 @@ ready to start, and record any design decision in DESIGN.md.
 - **More languages in `symbol`:** Go, TypeScript, C and C++ through their tree-sitter grammars.
   One extractor each, plus an entry in `languages.py`.
 - **Cache for `ask`:** the same question about unchanged files, answered without a request.
-- **Diff summaries:** `ask` about `git diff` output, or a deterministic digest of one.
+- **Diff summaries:** `ask` about `git diff` output, or a deterministic digest of one. `digest`
+  treats a diff as a log and shows little more than its start (tried 2026-12-30).
 - **`terraform plan` digests:** group resources by action, using the JSON plan.
 - **PDFs in `ask`:** extract the text first.
 - **Progress messages** while `ask` reads many parts, if Goose Desktop shows them.

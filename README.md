@@ -35,8 +35,12 @@ The next session has the tools, named `frugal_tools__search` and so on. Update w
 
 ### Goose Desktop
 
+<!-- TODO: remove this section when Goose Desktop starts MCP servers from plugins:
+https://github.com/aaif-goose/goose/issues/14656 -->
+
 Desktop does not start the MCP servers of plugins once any extension is enabled in its settings
-(seen in 1.64); it only uses their skills and hooks. Add the installed copy as an extension instead:
+([reported](https://github.com/aaif-goose/goose/issues/14656), seen in 1.64); it only
+uses their skills and hooks. Until that is fixed, add the installed copy as an extension:
 Extensions, Add custom extension, type STDIO, with your own home directory in this command:
 
 ```text
