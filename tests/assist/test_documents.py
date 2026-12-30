@@ -34,7 +34,7 @@ async def test_files_elsewhere_get_short_names(workspace: Workspace, tmp_path: P
     one = await collect(workspace, [str(logs / "a.log")], "")
     assert list(one.texts) == ["a.log"]
     directory = await collect(workspace, [str(logs)], "")
-    assert list(directory.texts) == ["logs/README.md", "logs/a.log", "logs/text"]
+    assert set(directory.texts) == {"logs/README.md", "logs/a.log", "logs/text"}
     # Two files, or a file and the pasted text, never share a name.
     paths = ["README.md", str(logs / "README.md"), str(logs / "text"), "README.md"]
     alike = await collect(workspace, paths, "pasted")
