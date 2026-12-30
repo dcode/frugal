@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json",
+  "mcpServers": {
+    "tools": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "--quiet", "--frozen", "--no-dev", "--project", "${PLUGIN_ROOT}", "frugal-mcp", "serve"],
+      "env": { "UV_PROJECT_ENVIRONMENT": "${PLUGIN_DATA}/venv" }
+    }
+  }
+}

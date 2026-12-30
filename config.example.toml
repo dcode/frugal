@@ -1,0 +1,28 @@
+# Copy to ~/.config/frugal-mcp/config.toml. Without it, every tool works except `ask`.
+
+[assist]
+# Root of an OpenAI-compatible API; requests go to <base_url>/chat/completions.
+base_url = "https://llm.example.com/v1"
+
+# The API key is never written here. It is read from this environment variable, or from the
+# system keychain after `frugal-mcp set-key`. Desktop apps on macOS do not see variables set in
+# your shell, so use the keychain there.
+api_key_env = "FRUGAL_MCP_API_KEY"
+
+# Most requests at once, when a long text is read in parts. Lower it if you hit rate limits.
+concurrency = 4
+
+# Goose gives up on a tool after 300 seconds.
+timeout_seconds = 270
+
+# Tried in order: the next one is used when one is busy or fails.
+[[assist.models]]
+name = "free-model-large"
+context_tokens = 128000
+vision = true
+
+[[assist.models]]
+name = "free-model-small"
+context_tokens = 32000
+# Extra fields for the request, for example to turn reasoning off:
+# extra_body = { reasoning_effort = "low" }

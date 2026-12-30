@@ -1,0 +1,78 @@
+# Roadmap
+
+Read this first when coming back to the project. The design and the reasons behind it are in
+[DESIGN.md](DESIGN.md). Update this file in the same commit as the work it describes.
+
+Last updated: 2026-12-30.
+
+## Where things stand
+
+- **Version:** 0.1.0, on GitHub as `dcode/frugal`, not yet tagged.
+- **State:** all five tools work, from unit tests up to the real Goose CLI with a fake model.
+- **Tests:** passing, 100% branch coverage. All hooks clean.
+- **Next action:** the checks under "Confirm against the real thing", starting with the assist
+  API, because the free models are the one part that has only met a fake.
+
+## Done
+
+- [x] Project: uv, hatch, ruff, ty, rumdl, taplo, pre-commit, pytest with branch coverage,
+      CI on Linux and macOS, tag releases, Dependabot
+- [x] `search`: ripgrep in-process, thinned to a token budget
+- [x] `symbol` and `outline`: Python, Terraform, Ansible; Markdown outlines
+- [x] `digest`: log condenser for Ansible, Terraform, pytest and anything else
+- [x] `ask`: free models with failover, citations, JSON, images, redaction
+- [x] `doctor`, `stats` and `set-key` commands
+- [x] Manifests for Agent Plugins 1.1.0, Goose and Claude Code
+- [x] Benchmark of symbol lookups (`scripts/bench.py`), results in DESIGN.md
+
+## Confirm against the real thing
+
+Behavior that has automated tests but has never run against the real service, data or
+environment. Tick each one when it is checked.
+
+- [ ] The real assist API: `uv run frugal-mcp doctor --ping`, then `ask` with a long file, an
+      image and a `json_shape`. Note whether the citations hold up.
+- [ ] macOS under an execution allowlist such as Santa: `goose plugin install`, then a `search`.
+      It has to allow `uv` and the Python 3.14 it uses; the ripgrep and tree-sitter libraries
+      should not matter.
+- [ ] Goose Desktop: that the plugin's tools show up in a new session. Its server part
+      (`goose acp`) was tested, the app itself was not.
+- [ ] `frugal-mcp set-key` on macOS, and that Goose Desktop finds the key.
+- [ ] CI on GitHub: that the first run passes, on macOS as well.
+- [ ] After two weeks of use: `uv run frugal-mcp stats`. Remove a tool that does not save.
+
+## Next up
+
+Rough order. Each item is one pull request or one focused commit.
+
+1. Fix what the checks above turn up.
+2. Does the agent choose these tools? Look through a few real Goose sessions for `rg` and `cat`
+   calls that should have used them, and adjust the docstrings.
+3. `ask` with a URL: fetch the page and have the free model read it. Needs a decision on which
+   hosts to allow.
+
+## Later
+
+Ideas with enough shape to keep, not yet scheduled. Move an item to "Next up" when it is
+ready to start, and record any design decision in DESIGN.md.
+
+- **More languages in `symbol`:** Go, TypeScript, C and C++ through their tree-sitter grammars.
+  One extractor each, plus an entry in `languages.py`.
+- **Cache for `ask`:** the same question about unchanged files, answered without a request.
+- **Diff summaries:** `ask` about `git diff` output, or a deterministic digest of one.
+- **`terraform plan` digests:** group resources by action, using the JSON plan.
+- **PDFs in `ask`:** extract the text first.
+- **Progress messages** while `ask` reads many parts, if Goose Desktop shows them.
+- **Drop `.goose-plugin/`** when Goose reads `mcp.json` itself.
+- **Pair with Serena** for Python, Go and TypeScript refactoring; a Goose recipe could enable it
+  only then.
+
+## Open questions
+
+Decisions waiting on information or on the owner. Remove an entry once it is answered, and
+record the answer where it belongs (DESIGN.md or the code).
+
+- Is MIT the right license?
+- Should there be a tool that runs a command and returns the digest directly? It would save a
+  step, but it would bypass Goose's own approval of shell commands.
+- Is Python 3.14 too much to ask? The code could support 3.13 with small changes.

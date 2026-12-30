@@ -1,1 +1,157 @@
-# frugal
+# frugal-mcp
+
+Local tools that let a coding agent find, read and digest things for fewer tokens. Built for
+[Goose](https://github.com/aaif-goose/goose) (CLI and Desktop) and packaged as an
+[Agent Plugin](https://agent-plugins.org/), so other hosts can use it too.
+
+| Tool | What the agent gets | Instead of |
+|---|---|---|
+| `search` | ripgrep matches grouped by file and thinned evenly to a token budget | Pages of `rg` output |
+| `symbol` | Where a Python, Terraform or Ansible name is defined, and every use of it, or its exact source | Grepping for a name, then reading whole files |
+| `outline` | What a file or directory defines, with line ranges | Reading a file to see what is in it |
+| `digest` | The errors, summary and one line of each kind from a log, with line numbers | Raw output of Ansible, Terraform or a test run |
+| `ask` | An answer from a free model that read the files or images, with citations | Reading a lot of text itself |
+
+All five cost about 870 tokens of definitions per request. Nothing starts another program:
+ripgrep and the parsers are libraries loaded into Python, so this also works on machines where
+only approved executables may run (for example under Santa on macOS). It needs
+[uv](https://docs.astral.sh/uv/) and Python 3.14, which uv can install.
+
+## Install in Goose
+
+```bash
+goose plugin install https://github.com/dcode/frugal
+```
+
+The next session has the tools, named `frugal_tools__search` and so on. The first start takes a
+little longer, while uv installs the dependencies.
+
+**Desktop** loads the same plugin, except in sessions where you pick extensions by hand: those
+get only what you picked. To have it in that list too, add it as an extension (Extensions, Add
+custom extension, type STDIO) with this command:
+
+```text
+uvx --from git+https://github.com/dcode/frugal frugal-mcp serve
+```
+
+Do not enable both for the same session, or the agent pays for two sets of tools.
+
+## Set up the free models
+
+`ask` appears once there are models to ask. Any OpenAI-compatible chat API works; the models
+need neither tools nor structured output.
+
+```bash
+mkdir -p ~/.config/frugal-mcp && cp config.example.toml ~/.config/frugal-mcp/config.toml
+```
+
+Edit `base_url` and the model names, then provide the API key in one of two ways:
+
+- `uv run frugal-mcp set-key` saves it in the system keychain. Use this with Goose Desktop on
+  macOS, which does not see variables from your shell.
+- Set `FRUGAL_MCP_API_KEY`. Use this on servers without a keychain.
+
+Then check that each model answers:
+
+```bash
+uv run frugal-mcp doctor --ping
+```
+
+**What is sent:** only what the agent passes to `ask`, and only to `base_url`. Files that exist to
+hold secrets (`.env`, private keys, Terraform state) are refused, and values that look like
+credentials are redacted first. That is a safety net, not a guarantee: do not point `ask` at a
+service that may not see your code.
+
+## Is it worth it?
+
+```bash
+uv run frugal-mcp stats
+```
+
+shows, per tool, the tokens returned against an estimate of the plain alternative. Only sizes are
+recorded, in `~/.local/state/frugal-mcp/usage.jsonl`. [docs/DESIGN.md](docs/DESIGN.md) has
+measurements on public repositories, including the cases where it does not help.
+
+## Other agents
+
+| Host | How |
+|---|---|
+| Hosts that read Agent Plugins | Point them at this repository (`plugin.json`, `mcp.json`) |
+| Claude Code | `/plugin install frugal --marketplace dcode/frugal` |
+| Anything with MCP over stdio | Run the `uvx` command above |
+
+Relative paths are resolved against the directory that Goose sends with each call. Other hosts
+normally start the server in the project directory. If yours does not, set
+`FRUGAL_MCP_WORKSPACE` to the project.
+
+## Design and roadmap
+
+[docs/DESIGN.md](docs/DESIGN.md) records the design: the problem, the decisions made and the
+reasons for them. [docs/ROADMAP.md](docs/ROADMAP.md) tracks what is done, what still needs
+checking, and what comes next.
+
+## Development
+
+Install the git hooks once after cloning:
+
+```bash
+uv run pre-commit install
+```
+
+The hooks lint and format Python (ruff), Markdown (rumdl) and TOML (taplo), and type-check
+with ty. To run everything by hand:
+
+```bash
+uv run pre-commit run --all-files
+```
+
+```bash
+uv run pytest
+```
+
+### Continuous integration
+
+GitHub Actions runs on every pull request and on every push to `main`:
+
+| Job | What it does |
+|---|---|
+| Lint, format and type-check | All pre-commit hooks: ruff, rumdl, taplo and ty |
+| Test | The test suite with the coverage threshold, on Linux and macOS |
+| Build | Builds the sdist and wheel, installs the wheel into a clean environment, and uploads both as an artifact |
+
+Dependabot opens weekly pull requests for GitHub Actions and Python dependency updates.
+
+### Releasing
+
+1. Bump the version: `hatch version minor` (or `patch`, `major`). Set the same version in
+   `plugin.json`, `.goose-plugin/plugin.json` and `.claude-plugin/plugin.json` (a test compares
+   them), then commit.
+
+2. Tag that commit with the same version, prefixed with `v`, and push the tag:
+
+   ```bash
+   git tag v0.2.0 && git push origin v0.2.0
+   ```
+
+The release workflow checks that the tag matches `__version__`, runs the full CI suite, and
+publishes a GitHub release with the sdist and wheel attached and generated release notes. It
+does not publish to PyPI.
+
+### With hatch
+
+The same checks are available as [hatch](https://hatch.pypa.io/) commands, which manage their
+own environments:
+
+| Command | What it runs |
+|---|---|
+| `hatch test` | The test suite with branch coverage and the 100% threshold |
+| `hatch test -k name --no-cov` | A subset of tests, without the coverage threshold |
+| `hatch fmt` | ruff lint (with fixes) and format, using this project's settings |
+| `hatch fmt --check` | The same, reporting only |
+| `hatch run types` | ty type check |
+| `hatch run hooks` | Every pre-commit hook on all files |
+| `hatch run check` | Hooks, then tests |
+| `hatch build` | Build the sdist and wheel into `dist/` |
+
+Tool settings live in `pyproject.toml`, except taplo's, which it only reads from
+`.taplo.toml`.

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "frugal",
+  "version": "0.1.0",
+  "displayName": "Frugal",
+  "description": "Token-frugal search, symbol lookup, log digests and free-model reading for coding agents.",
+  "author": { "name": "Derek Ditch" },
+  "repository": "https://github.com/dcode/frugal",
+  "license": "MIT",
+  "keywords": ["tokens", "search", "symbols", "terraform", "ansible", "python", "mcp"]
+}

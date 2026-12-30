@@ -1,0 +1,11 @@
+{
+  "name": "frugal",
+  "owner": { "name": "Derek Ditch" },
+  "plugins": [
+    {
+      "name": "frugal",
+      "source": "./",
+      "description": "Token-frugal search, symbol lookup, log digests and free-model reading for coding agents."
+    }
+  ]
+}

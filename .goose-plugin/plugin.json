@@ -1,0 +1,15 @@
+{
+  "name": "frugal",
+  "version": "0.1.0",
+  "description": "Token-frugal search, symbol lookup, log digests and free-model reading for coding agents.",
+  "author": { "name": "Derek Ditch" },
+  "repository": "https://github.com/dcode/frugal",
+  "license": "MIT",
+  "mcpServers": {
+    "tools": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "--quiet", "--frozen", "--no-dev", "--project", "${PLUGIN_ROOT}", "frugal-mcp", "serve"]
+    }
+  }
+}
