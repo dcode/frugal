@@ -9,9 +9,10 @@ Last updated: 2026-12-30.
 
 - **Version:** 0.1.0, on GitHub as `dcode/frugal`, not yet tagged.
 - **State:** all five tools work, from unit tests up to the real Goose CLI with a fake model.
+  A real assist API has answered `doctor --ping` with two models.
 - **Tests:** passing, 100% branch coverage. All hooks clean.
-- **Next action:** the checks under "Confirm against the real thing", starting with the assist
-  API, because the free models are the one part that has only met a fake.
+- **Next action:** the checks under "Confirm against the real thing", starting with `ask`,
+  because the real models have only answered a ping so far.
 
 ## Done
 
@@ -31,8 +32,13 @@ Last updated: 2026-12-30.
 Behavior that has automated tests but has never run against the real service, data or
 environment. Tick each one when it is checked.
 
-- [ ] The real assist API: `uv run frugal-mcp doctor --ping`, then `ask` with a long file, an
-      image and a `json_shape`. Note whether the citations hold up.
+- [x] The real assist API with `uv run frugal-mcp doctor --ping`, on macOS: key found, both models
+      answered, in 10 s and 3 s (2026-12-30, one try each).
+- [ ] `ask` with the real models: a long file, an image and a `json_shape`. Note whether the
+      citations hold up.
+- [ ] `ask` with a very long text and a model with a window of about 1M tokens. One request can
+      then hold about 630,000 tokens, and has 120 s to start answering. If that fails, lower
+      `context_tokens`; if it keeps happening, cap the size of a part in `reader.py`.
 - [ ] macOS under an execution allowlist such as Santa: `goose plugin install`, then a `search`.
       It has to allow `uv` and the Python 3.14 it uses; the ripgrep and tree-sitter libraries
       should not matter.

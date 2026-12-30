@@ -16,6 +16,9 @@ concurrency = 4
 timeout_seconds = 270
 
 # Tried in order: the next one is used when one is busy or fails.
+#
+# A request fills up to 60% of the smallest context_tokens below. For a model with a very large
+# window, a lower number such as 200000 gives smaller requests that are read side by side.
 [[assist.models]]
 name = "free-model-large"
 context_tokens = 128000
