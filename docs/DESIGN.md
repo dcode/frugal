@@ -143,9 +143,8 @@ refactoring; leave it off otherwise.
   at once.
 - **Lines are numbered** in the prompt, so that answers can cite `file:line`. Citations of files
   or lines that do not exist are reported to the agent; the tool description also tells it to
-  check. A citation that exists can still be wrong. The first real model cited nothing, so the
-  prompt now asks for citations again right after the question, and an answer without any is
-  marked.
+  check. A citation that exists can still be wrong. The first real model cited nothing until
+  the prompt asked for citations again right after the question. An answer without any is marked.
 - **Long text is read in parts**, side by side, and the notes are combined in a last request. The
   size of a part comes from the smallest configured context window.
 - **Time limit of 270 s**, just under the 300 s after which Goose gives up.
