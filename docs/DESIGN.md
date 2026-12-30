@@ -44,6 +44,7 @@ what Goose really reads.
 | `tools.py`, `server.py` | MCP definitions only: names, parameters, docstrings, errors |
 | `ripgrep.py` | The one place that knows the ripgrep library |
 | `search.py`, `digest.py` | One tool each: find, choose what fits, render |
+| `diff.py` | The part of `digest` that reads diffs |
 | `symbols/` | An extractor per language, `languages.py` to register them, index, references, views |
 | `assist/` | Chat client, document collection, redaction, and the `ask` logic |
 | `files.py` | Reading text the same way on every system |
@@ -167,6 +168,23 @@ differ only in numbers or times (errors only if they are identical), then chosen
 summary and the end, errors with their heading and details, warnings, then everything else.
 Commands are not run by the plugin; the agent redirects their output to a file, so that Goose's
 own approval of commands still applies.
+
+**Diffs** are recognized by how they start, so the agent needs no other tool or option. Anything
+that cannot be read with certainty, such as `--word-diff`, is treated as a log. The result names
+the files with their counts and their place in the diff, then shows changed lines without the
+unchanged ones around them:
+
+- **Hunks are read by the lengths in their headings.** A removed SQL comment prints as
+  `--- comment`, just like the start of a file.
+- **What says the most comes first:** program files before tests and examples, those before
+  documentation, and lock files and deleted files last. In a file, the biggest change comes
+  first; in a long change, the lines that define something. In file order, the budget went to CI
+  settings and imports.
+- **Shown once or only counted:** the same change in many files, and changes of only whitespace.
+
+File names and line counts were compared with `git diff --numstat` for 1,190 commits of Flask, a
+Terraform module, an Ansible role and this project (3,760 file changes): no differences. Diffs
+over 1,500 tokens shrank to about 30% of what Goose would have shown.
 
 ### Packaging
 

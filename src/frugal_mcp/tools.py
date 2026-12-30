@@ -119,7 +119,7 @@ def register_tools(server: MCPServer, ledger: Ledger, reader: Reader | None) -> 
 
     @tool(LOCAL)
     async def digest(context: Context, path: str, max_tokens: MaxTokens = 1500) -> Report:
-        """Condense a log file to its errors, summary and one line of each kind.
+        """Condense a log to its errors and one line of each kind, or a diff to its main changes.
 
         Send noisy commands to a temporary file (`cmd > file 2>&1`), then digest it.
         """

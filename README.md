@@ -9,7 +9,7 @@ Local tools that let a coding agent find, read and digest things for fewer token
 | `search` | ripgrep matches grouped by file and thinned evenly to a token budget | Pages of `rg` output |
 | `symbol` | Where a Python, Terraform or Ansible name is defined, and every use of it, or its exact source | Grepping for a name, then reading whole files |
 | `outline` | What a file or directory defines, with line ranges | Reading a file to see what is in it |
-| `digest` | The errors, summary and one line of each kind from a log, with line numbers | Raw output of Ansible, Terraform or a test run |
+| `digest` | The errors, summary and one line of each kind from a log, or the main changes in a diff, with line numbers | Raw output of Ansible, Terraform, a test run or `git diff` |
 | `ask` | An answer from a free model that read the files or images, with citations | Reading a lot of text itself |
 
 All five cost about 830 tokens of definitions per request. Nothing starts another program:

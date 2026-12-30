@@ -5,8 +5,10 @@ lone carriage return into a new line, which would make line numbers differ from 
 """
 
 import codecs
+import re
 from pathlib import Path
 
+_ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])")
 _UTF16 = (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
 
 
@@ -34,6 +36,18 @@ def decode(data: bytes) -> str:
     """
     encoding = "utf-16" if data.startswith(_UTF16) else "utf-8-sig"
     return data.decode(encoding, errors="replace")
+
+
+def without_colors(text: str) -> str:
+    """Remove the escape sequences that a terminal turns into colors and links.
+
+    Args:
+        text: Output of a command.
+
+    Returns:
+        The text that a person would see.
+    """
+    return _ANSI.sub("", text)
 
 
 def to_lines(text: str) -> list[str]:

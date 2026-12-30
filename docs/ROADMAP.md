@@ -21,7 +21,8 @@ Last updated: 2026-12-30.
       CI on Linux and macOS, tag releases, Dependabot
 - [x] `search`: ripgrep in-process, thinned to a token budget
 - [x] `symbol` and `outline`: Python, Terraform, Ansible; Markdown outlines
-- [x] `digest`: log condenser for Ansible, Terraform, pytest and anything else
+- [x] `digest`: log condenser for Ansible, Terraform, pytest and anything else; diffs since
+      2026-12-30
 - [x] `ask`: free models with failover, citations, JSON, images, redaction
 - [x] `doctor`, `stats` and `set-key` commands
 - [x] Manifests for Agent Plugins 1.1.0, Goose and Claude Code
@@ -42,6 +43,8 @@ environment. Tick each one when it is checked.
       fault of the server: the extension's path began with `~`, which Goose does not replace. The
       README now says so. When tools are missing, look for "failed to start extension" in
       `~/.local/state/goose/logs`.
+- [ ] `digest` on a real `git diff` in a Goose session: does the agent use it, and does it find
+      what it needs without reading the diff afterwards?
 - [ ] The answers of `ask` should now be plain and short, since the rules follow the question.
 - [ ] `ask` with the real models: a file long enough to be read in parts, an image and a
       `json_shape`. Note whether the citations hold up.
@@ -82,8 +85,6 @@ ready to start, and record any design decision in DESIGN.md.
 - **More languages in `symbol`:** Go, TypeScript, C and C++ through their tree-sitter grammars.
   One extractor each, plus an entry in `languages.py`.
 - **Cache for `ask`:** the same question about unchanged files, answered without a request.
-- **Diff summaries:** `ask` about `git diff` output, or a deterministic digest of one. `digest`
-  treats a diff as a log and shows little more than its start (tried 2026-12-30).
 - **`terraform plan` digests:** group resources by action, using the JSON plan.
 - **PDFs in `ask`:** extract the text first.
 - **Progress messages** while `ask` reads many parts, if Goose Desktop shows them.

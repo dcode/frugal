@@ -1,5 +1,7 @@
 """The digest tool: condenses a log to its errors, its summary and one of each kind of line.
 
+Diffs are recognized and left to ``diff.py``.
+
 There is no model involved. Every line shown is a real line of the log, with its number, so
 the agent can read around it with the search tool.
 """
@@ -10,15 +12,14 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
 from frugal_mcp.budget import HOST_OUTPUT_TOKENS, clip, estimate_tokens
+from frugal_mcp.diff import condense_diff
 from frugal_mcp.errors import InputError
-from frugal_mcp.files import decode
+from frugal_mcp.files import decode, without_colors
 from frugal_mcp.report import Report
 from frugal_mcp.workspace import Workspace
 
 MAX_BYTES = 50_000_000
 LINE_WIDTH = 300
-
-_ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])")
 
 _ERROR = re.compile(
     r"\b(?:errors?|fail(?:ed|ures?)?|fatal|exceptions?|traceback|panic|critical|denied|"
@@ -45,15 +46,15 @@ _VARIABLE = re.compile(r"0x[0-9a-f]+|\b[0-9a-f]{8,}(?:-[0-9a-f]{4,})*\b|\d+", re
 
 
 async def digest(workspace: Workspace, path: str, max_tokens: int) -> Report:
-    """Condense a log file.
+    """Condense a log file or a diff.
 
     Args:
         workspace: The agent's project directory.
-        path: The log file.
+        path: The file with the log or the diff.
         max_tokens: Budget for the output.
 
     Returns:
-        The condensed log.
+        The condensed text.
 
     Raises:
         InputError: The path is a directory, or the file is too large.
@@ -64,9 +65,13 @@ async def digest(workspace: Workspace, path: str, max_tokens: int) -> Report:
     if target.stat().st_size > MAX_BYTES:
         raise InputError(f"{path} is over {MAX_BYTES // 1_000_000} MB; use search on it instead.")
     text = decode(await asyncio.to_thread(target.read_bytes))
-    body = await asyncio.to_thread(condense, text, max_tokens)
+    body = await asyncio.to_thread(_digest, text, max_tokens)
     baseline = min(estimate_tokens(text), HOST_OUTPUT_TOKENS)
     return Report(f"{workspace.shorten(target)}: {body}", baseline)
+
+
+def _digest(text: str, max_tokens: int) -> str:
+    return condense_diff(text, max_tokens) or condense(text, max_tokens)
 
 
 @dataclass(slots=True)
@@ -133,7 +138,7 @@ def condense(text: str, max_tokens: int) -> str:
 
 def _clean(line: str) -> str:
     """Remove colors, and all but the final state of a progress bar."""
-    states = [state for state in _ANSI.sub("", line).split("\r") if state.strip()]
+    states = [state for state in without_colors(line).split("\r") if state.strip()]
     return states[-1] if states else ""
 
 
